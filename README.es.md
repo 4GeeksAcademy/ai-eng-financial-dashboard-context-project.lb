@@ -42,12 +42,28 @@ _Dashboard de métricas financieras con frontend en React + TypeScript y backend
 docker compose up --build
 ```
 
-El frontend usa por defecto el proxy de Vite para `/api`, así que no necesitas variables de entorno extra ni en desarrollo local ni en Codespaces.
-Si necesitas apuntar a otro backend, copia `frontend/.env.example` como `.env` y define `VITE_API_BASE_URL`.
+El frontend usa por defecto el proxy de Vite para `/api` y `/health`, así que no necesitas variables de entorno extra con Docker Compose ni en Codespaces.
+El destino del proxy se lee de `API_PROXY_TARGET`: Docker Compose lo define como `http://backend:8000` y, si ejecutas `npm run dev` directamente en tu máquina, usa por defecto `http://localhost:8000`.
+Si necesitas que el navegador llame directamente a otro backend (sin pasar por el proxy), copia `frontend/.env.example` como `.env` y define `VITE_API_BASE_URL`.
 
 - Frontend: http://localhost:5173
-- Backend: http://localhost:8000
+- Backend: http://localhost:8000 (health check: http://localhost:8000/health, también accesible vía proxy en http://localhost:5173/health)
 - Documentación API: http://localhost:8000/docs
+- Depurador de Python (debugpy): `localhost:5678` — conéctate desde VS Code con una configuración "Python: Remote Attach" (el backend arranca sin esperar al depurador)
+
+### Endpoints de la API y uso en el frontend
+
+La interfaz del dashboard obtiene todas sus cifras de agregaciones del backend (sin cálculos de negocio en el navegador):
+
+| Elemento de la interfaz | Endpoint |
+|---|---|
+| Etiqueta de periodo y selector de segmento All / B2B / B2C | `GET /api/metrics/facets` |
+| Tarjetas KPI y los dos gráficos mensuales | `GET /api/metrics/summary?group_by=month` |
+| Tarjeta "Latest Period vs. Previous" (último mes vs. periodo anterior de igual duración) | `GET /api/metrics/comparison` |
+| Tarjeta "Top Outcome Categories" | `GET /api/metrics/categories/top?operation_type=outcome&limit=5` |
+| Tarjeta "Outcome Alerts" (umbral 30 %) | `GET /api/metrics/alerts?group_by=month&threshold=0.3` |
+
+El selector de segmento añade `business_type=B2B|B2C` a las cuatro últimas peticiones. Por eso la interfaz no llama a `/api/metrics/b2b` ni a `/api/metrics/b2c` (equivalen a filtrar por `business_type`), ni al listado de movimientos `/api/metrics`; siguen disponibles para clientes de la API. Puedes explorarlos en `/docs`.
 
 ---
 

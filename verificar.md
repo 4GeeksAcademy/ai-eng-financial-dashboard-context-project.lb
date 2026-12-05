@@ -42,7 +42,8 @@ Ambos servicios montan su código como volumen (`./backend:/app`, `./frontend:/a
 | URL | Qué devuelve | Resultado observado |
 |---|---|---|
 | http://localhost:5173 | SPA React (dashboard) | `200`, HTML de Vite |
-| http://localhost:5173/api/metrics | Proxy de Vite → `http://backend:8000/api/metrics` ([frontend/vite.config.ts](./frontend/vite.config.ts)) | `200`, JSON |
+| http://localhost:5173/api/metrics | Proxy de Vite → `API_PROXY_TARGET` (`http://backend:8000` en Compose) ([frontend/vite.config.ts](./frontend/vite.config.ts)) | `200`, JSON |
+| http://localhost:5173/health | Proxy de Vite → `/health` del backend | `200`, `{"status":"ok"}` |
 | http://localhost:8000/health | `{"status":"ok"}` | `200` |
 | http://localhost:8000/docs | Swagger UI (FastAPI) | `200` |
 | http://localhost:8000/openapi.json | Esquema OpenAPI, título `Financial Metrics API` | `200` |
@@ -92,7 +93,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 cd frontend && npm install && npm run dev
 ```
 
-⚠️ El proxy de Vite apunta a `http://backend:8000`, un hostname que **solo existe dentro de la red de Docker Compose**. Fuera de Docker hay que definir `VITE_API_BASE_URL` (p. ej. `http://localhost:8000`) — lo lee [frontend/src/App.tsx](./frontend/src/App.tsx) — o cambiar el `target` del proxy.
+ℹ️ El proxy de Vite lee su destino de `API_PROXY_TARGET` ([frontend/vite.config.ts](./frontend/vite.config.ts)): Docker Compose lo define como `http://backend:8000` y, fuera de Docker, usa por defecto `http://localhost:8000`, así que `npm run dev` en el host funciona sin variables extra (antes apuntaba fijo a `backend:8000`; ver X3).
 
 ---
 
@@ -114,13 +115,14 @@ cd frontend && npm install && npm run dev
 ### 2.2 Frontend — `frontend/`
 
 - Entrada: [frontend/index.html](./frontend/index.html) → [frontend/src/main.tsx](./frontend/src/main.tsx) → [frontend/src/App.tsx](./frontend/src/App.tsx).
-- [frontend/src/App.tsx](./frontend/src/App.tsx): en `useEffect` hace `fetch(`${VITE_API_BASE_URL ?? ""}/api/metrics`)` (por defecto ruta relativa → proxy de Vite), calcula KPIs y serie mensual **en el cliente** y renderiza:
-  - [dashboard-header.tsx](./frontend/src/components/dashboard/dashboard-header.tsx) (título y etiqueta de periodo fija).
+- [frontend/src/App.tsx](./frontend/src/App.tsx): carga `/api/metrics/facets` y, con el segmento elegido (All/B2B/B2C), [dashboard-data.ts](./frontend/src/lib/dashboard-data.ts) pide en paralelo `summary`, `categories/top`, `alerts` y `comparison` mediante [metrics-api.ts](./frontend/src/lib/metrics-api.ts) (con `AbortController`). Renderiza:
+  - [dashboard-header.tsx](./frontend/src/components/dashboard/dashboard-header.tsx) (título, selector [business-segment-filter.tsx](./frontend/src/components/dashboard/business-segment-filter.tsx) y periodo derivado de `facets`).
   - [kpi-row.tsx](./frontend/src/components/dashboard/kpi-row.tsx) → 4 × [kpi-card.tsx](./frontend/src/components/dashboard/kpi-card.tsx): Total Income, Total Outcome, Profit, Profit Margin.
   - [income-outcome-chart.tsx](./frontend/src/components/dashboard/income-outcome-chart.tsx) y [profit-percent-chart.tsx](./frontend/src/components/dashboard/profit-percent-chart.tsx) (Recharts `LineChart`).
-  - Estados de carga con [skeleton.tsx](./frontend/src/components/ui/skeleton.tsx) y mensaje de error en español si falla el fetch.
-- [frontend/src/lib/financial-utils.ts](./frontend/src/lib/financial-utils.ts): `computeKPIs`, `computeMonthlyData`, `formatCurrency` (USD sin decimales), `formatPercent`. Probado en [financial-utils.test.ts](./frontend/src/lib/financial-utils.test.ts).
-- [frontend/src/lib/financial-types.ts](./frontend/src/lib/financial-types.ts): tipos TS que replican el modelo `FinancialMovement` del backend.
+  - [comparison-card.tsx](./frontend/src/components/dashboard/comparison-card.tsx), [top-categories-card.tsx](./frontend/src/components/dashboard/top-categories-card.tsx) y [outcome-alerts-card.tsx](./frontend/src/components/dashboard/outcome-alerts-card.tsx), sobre la base común [insight-card.tsx](./frontend/src/components/dashboard/insight-card.tsx).
+  - Estados de carga con [skeleton.tsx](./frontend/src/components/ui/skeleton.tsx) y mensaje de error (en inglés) si falla alguna petición.
+- [frontend/src/lib/financial-utils.ts](./frontend/src/lib/financial-utils.ts): `computeKPIs` y `computeMonthlyData` (a partir del resumen mensual del backend), `formatPeriodLabel`, `getLatestMonthRange` y formateadores. Probado en [financial-utils.test.ts](./frontend/src/lib/financial-utils.test.ts).
+- [frontend/src/lib/financial-types.ts](./frontend/src/lib/financial-types.ts): tipos TS que replican los modelos Pydantic del backend (`FinancialMovement`, `MetricsFacets`, `MetricsSummaryItem`, `TopCategoryItem`, `MetricsComparison`, `MetricsAlert`).
 - UI: componentes estilo shadcn/ui ([components.json](./frontend/components.json), [card.tsx](./frontend/src/components/ui/card.tsx)), Tailwind CSS v4 vía `@tailwindcss/vite` y variables de tema en [index.css](./frontend/src/index.css). Modo oscuro forzado con `className="dark"` en `App.tsx`.
 - Alias `@` → `src` en [vite.config.ts](./frontend/vite.config.ts) y [tsconfig.app.json](./frontend/tsconfig.app.json).
 
@@ -128,15 +130,16 @@ cd frontend && npm install && npm run dev
 
 ```
 Navegador ──► :5173 (Vite dev server, contenedor frontend)
-                 │  GET /api/metrics  (proxy "/api" → http://backend:8000)
+                 │  GET /api/metrics/{facets,summary,categories/top,comparison,alerts}[?business_type=…]
+                 │  (proxy "/api" → API_PROXY_TARGET = http://backend:8000)
                  ▼
               :8000 (uvicorn + FastAPI, contenedor backend)
-                 │  generate_mock_movements(seed=42) → filtros → JSON
+                 │  generate_mock_movements(seed=42) → filtros → agregaciones → JSON
                  ▼
-App.tsx ─► computeKPIs / computeMonthlyData ─► KPIRow + 2 gráficos
+App.tsx ─► loadDashboardData ─► KPIRow + 2 gráficos + 3 tarjetas de insights
 ```
 
-Solo `GET /api/metrics` es consumido por la UI; los otros 8 endpoints existen pero el frontend no los usa.
+La UI consume `facets`, `summary`, `categories/top`, `comparison` y `alerts`. `/api/metrics`, `/b2b` y `/b2c` (listados de movimientos) quedan para clientes de la API; el filtro B2B/B2C se aplica con `?business_type=`.
 
 ---
 
@@ -162,32 +165,32 @@ Solo `GET /api/metrics` es consumido por la UI; los otros 8 endpoints existen pe
 | V14 | Lint y build del frontend funcionan | `npm run lint` sin errores; `npm run build` OK |
 | V15 | Frontend React 19 + TS + Vite 8 + Tailwind 4 + Recharts 3 | [frontend/package.json](./frontend/package.json) |
 | V16 | Hot reload en ambos servicios | volúmenes en compose, `--reload` en uvicorn, Vite dev |
-| V17 | KPIs y serie mensual se calculan en el cliente | `computeKPIs` / `computeMonthlyData` en [financial-utils.ts](./frontend/src/lib/financial-utils.ts) |
+| V17 | KPIs y serie mensual se calculan a partir de `/api/metrics/summary` (antes: desde los movimientos crudos en el cliente) | `computeKPIs` / `computeMonthlyData` en [financial-utils.ts](./frontend/src/lib/financial-utils.ts) |
 | V18 | Tipos TS del frontend coinciden con el modelo Pydantic | [financial-types.ts](./frontend/src/lib/financial-types.ts) vs `FinancialMovement` en `routes.py` |
 
 ### ❌ Incorrecto / Corregido
 
 | # | Supuesto o afirmación inicial | Corrección basada en el código |
 |---|---|---|
-| X1 | “El dashboard muestra datos del año 2024 completo” (cabecera `2024 - Full Year` en [App.tsx](./frontend/src/App.tsx)) | La etiqueta está **hardcodeada**. El backend genera una ventana móvil de 12 meses relativa a `date.today()` (`_year_for_month`); hoy devuelve `2025-12` → `2026-11`. |
-| X2 | “El frontend usa los datos de `mock-data.ts`” | [frontend/src/lib/mock-data.ts](./frontend/src/lib/mock-data.ts) (`mockMovements`, fechas 2024) **no se importa en ningún sitio**. Los datos vienen de `GET /api/metrics`. Igual con [frontend/src/assets/hero.png](./frontend/src/assets/hero.png): sin uso. |
-| X3 | “No se necesitan variables de entorno en desarrollo local” (README) | Solo es cierto **dentro de Docker Compose**. El `target` del proxy es `backend:8000`, que no resuelve con `npm run dev` en el host. |
-| X4 | “Las reglas, skills y memory bank están en `.agents/rules`, `.agents/skills` y `memory-bank/`” ([AGENTS.md](./AGENTS.md)) | **Ninguno de esos directorios existe** en el repo. El README los presenta como tarea a realizar por el alumno. |
-| X5 | “El frontend consume las métricas agregadas del backend (summary, alerts, comparison…)” | Solo consume `/api/metrics`. `facets`, `summary`, `categories/top`, `comparison`, `alerts`, `b2b`, `b2c` no tienen consumidor en `frontend/src`. |
-| X6 | “`/health` es accesible desde el puerto del frontend” | El proxy solo cubre `/api`. `http://localhost:5173/health` devuelve el HTML de la SPA, no `{"status":"ok"}`. |
-| X7 | “El README documenta todos los puertos” | El puerto `5678` (debugpy) está en compose y Dockerfile pero **no** en el README. |
-| X8 | “La app tiene un título descriptivo” | `<title>frontend</title>` en [frontend/index.html](./frontend/index.html). |
-| X9 | “La etiqueta de periodo de la cabecera es única” | Hay dos valores distintos: el default `'2024 — Full Year'` (raya) en [dashboard-header.tsx](./frontend/src/components/dashboard/dashboard-header.tsx) y `"2024 - Full Year"` (guion) pasado desde `App.tsx`. |
+| X1 | “El dashboard muestra datos del año 2024 completo” (cabecera `2024 - Full Year` en [App.tsx](./frontend/src/App.tsx)) | La etiqueta está **hardcodeada**. El backend genera una ventana móvil de 12 meses relativa a `date.today()` (`_year_for_month`); hoy devuelve `2025-12` → `2026-11`. **✅ Resuelto:** la cabecera ahora se calcula con `formatPeriodLabel` ([financial-utils.ts](./frontend/src/lib/financial-utils.ts)) a partir de `min_date`/`max_date` de `/api/metrics/facets` (p. ej. `Dec 2025 – Nov 2026`). |
+| X2 | “El frontend usa los datos de `mock-data.ts`” | `frontend/src/lib/mock-data.ts` (`mockMovements`, fechas 2024) **no se importa en ningún sitio**. Los datos vienen de `GET /api/metrics`. Igual con `frontend/src/assets/hero.png`: sin uso. **✅ Resuelto parcialmente:** `mock-data.ts` eliminado. `hero.png` sigue en el repo porque está restringido por la política de exclusión de contenido y no se puede manipular. |
+| X3 | “No se necesitan variables de entorno en desarrollo local” (README) | Solo es cierto **dentro de Docker Compose**. El `target` del proxy es `backend:8000`, que no resuelve con `npm run dev` en el host. **✅ Resuelto:** [vite.config.ts](./frontend/vite.config.ts) lee `API_PROXY_TARGET` (fallback `http://localhost:8000`) y [docker-compose.yml](./docker-compose.yml) lo define como `http://backend:8000`. README actualizados. |
+| X4 | “Las reglas, skills y memory bank están en `.agents/rules`, `.agents/skills` y `memory-bank/`” ([AGENTS.md](./AGENTS.md)) | **Ninguno de esos directorios existe** en el repo. El README los presenta como tarea a realizar por el alumno. **✅ Resuelto parcialmente:** creado [.agents/rules/](./.agents/rules) con 6 reglas derivadas de [hallazgos.md](./hallazgos.md). `.agents/skills/` y `memory-bank/` siguen pendientes. |
+| X5 | “El frontend consume las métricas agregadas del backend (summary, alerts, comparison…)” | Solo consumía `/api/metrics`. `facets`, `summary`, `categories/top`, `comparison`, `alerts`, `b2b`, `b2c` no tenían consumidor en `frontend/src`. **✅ Resuelto:** la UI usa `facets` (periodo y selector All/B2B/B2C), `summary` (KPIs y gráficos), `comparison`, `categories/top` y `alerts` (3 tarjetas nuevas), todos con `?business_type=`. `b2b`/`b2c` no se llaman porque equivalen a ese filtro. Ver tabla en [README.md](./README.md). |
+| X6 | “`/health` es accesible desde el puerto del frontend” | El proxy solo cubre `/api`. `http://localhost:5173/health` devuelve el HTML de la SPA, no `{"status":"ok"}`. **✅ Resuelto:** el proxy de Vite también reenvía `/health`. |
+| X7 | “El README documenta todos los puertos” | El puerto `5678` (debugpy) está en compose y Dockerfile pero **no** en el README. **✅ Resuelto:** documentado en ambos README. |
+| X8 | “La app tiene un título descriptivo” | `<title>frontend</title>` en [frontend/index.html](./frontend/index.html). **✅ Resuelto:** `<title>Financial Metrics Dashboard</title>`. |
+| X9 | “La etiqueta de periodo de la cabecera es única” | Hay dos valores distintos: el default `'2024 — Full Year'` (raya) en [dashboard-header.tsx](./frontend/src/components/dashboard/dashboard-header.tsx) y `"2024 - Full Year"` (guion) pasado desde `App.tsx`. **✅ Resuelto junto con X1:** se eliminó el valor por defecto; `period` es obligatorio y proviene de los datos. |
 
 ### ❓ Sin verificar / Ambiguo
 
 | # | Punto | Motivo |
 |---|---|---|
 | U1 | Contenido de `frontend/.env.example` (nombre/valor de variables) | Archivo restringido por la política de exclusión de contenido; no leído. Solo se confirma que `App.tsx` lee `VITE_API_BASE_URL`. |
-| U2 | Agrupación mensual correcta en todas las zonas horarias | `computeMonthlyData` hace `new Date("YYYY-MM-DD")` (UTC) y luego `getMonth()` (hora local). En zonas con offset negativo, un movimiento del día 1 podría caer en el mes anterior. Los tests de Vitest pasaron en el contenedor (UTC). |
+| U2 | Agrupación mensual correcta en todas las zonas horarias | `computeMonthlyData` hace `new Date("YYYY-MM-DD")` (UTC) y luego `getMonth()` (hora local). En zonas con offset negativo, un movimiento del día 1 podría caer en el mes anterior. Los tests de Vitest pasaron en el contenedor (UTC). **✅ Resuelto con X5:** la agrupación mensual la hace el backend (`period` `"YYYY-MM"`) y el frontend solo formatea strings; tests verificados con `TZ=America/Bogota`. |
 | U3 | Validez temporal del test `test_metrics_comparison_returns_delta_fields` | Usa fechas fijas `2025-03-01..31`; con la ventana móvil puede quedar fuera del rango de datos. Pasa porque solo comprueba las claves, no los valores. |
 | U4 | Reproducibilidad de builds | [requirements.txt](./backend/requirements.txt) no fija versiones; `npm install` (no `npm ci`) en [frontend/Dockerfile](./frontend/Dockerfile). Ya aparece una deprecación (`httpx` en `starlette.testclient`). |
 | U5 | Datos idénticos entre peticiones a lo largo del tiempo | Semilla fija, pero dependen de `date.today()`: cambian al cambiar de mes. Además `random.seed` modifica el estado global del módulo `random`. |
-| U6 | Uso previsto de los endpoints sin consumidor (b2b/b2c, alerts, comparison…) | Probados en backend, pero no hay UI ni documentación sobre si están planificados para el frontend. |
+| U6 | Uso previsto de los endpoints sin consumidor (b2b/b2c, alerts, comparison…) | Probados en backend, pero no hay UI ni documentación sobre si están planificados para el frontend. **✅ Resuelto con X5:** `alerts`, `comparison`, `categories/top`, `summary` y `facets` ya tienen UI. |
 | U7 | Comportamiento en producción | No hay configuración de producción (sin servidor estático, sin `vite preview` en compose, sin CI en `.github/`). Solo existe el modo desarrollo. |
 | U8 | Tamaño del bundle | `vite build` avisa de un chunk de ~584 kB (> 500 kB); impacto real no medido. |

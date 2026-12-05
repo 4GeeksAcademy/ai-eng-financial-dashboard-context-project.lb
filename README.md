@@ -42,12 +42,28 @@ _Financial metrics dashboard with a React + TypeScript frontend and a FastAPI ba
 docker compose up --build
 ```
 
-The frontend uses the Vite proxy for `/api` by default, so no extra environment variables are required in local development or Codespaces.
-If you need to target a different backend origin, copy `frontend/.env.example` to `.env` and set `VITE_API_BASE_URL`.
+The frontend uses the Vite proxy for `/api` and `/health` by default, so no extra environment variables are required with Docker Compose or Codespaces.
+The proxy target is read from `API_PROXY_TARGET`: Docker Compose sets it to `http://backend:8000`, and when you run `npm run dev` directly on your machine it falls back to `http://localhost:8000`.
+If you need the browser to call a different backend origin directly (bypassing the proxy), copy `frontend/.env.example` to `.env` and set `VITE_API_BASE_URL`.
 
 - Frontend: http://localhost:5173
-- Backend: http://localhost:8000
+- Backend: http://localhost:8000 (health check: http://localhost:8000/health, also reachable through the proxy at http://localhost:5173/health)
 - API documentation: http://localhost:8000/docs
+- Python debugger (debugpy): `localhost:5678` — attach from VS Code with a "Python: Remote Attach" configuration (the backend does not wait for the debugger to start)
+
+### API endpoints and frontend usage
+
+The dashboard UI gets all its figures from backend aggregations (no business calculations in the browser):
+
+| UI element | Endpoint |
+|---|---|
+| Period label and the All / B2B / B2C segment selector | `GET /api/metrics/facets` |
+| KPI cards and both monthly charts | `GET /api/metrics/summary?group_by=month` |
+| "Latest Period vs. Previous" card (latest month vs. previous period of equal length) | `GET /api/metrics/comparison` |
+| "Top Outcome Categories" card | `GET /api/metrics/categories/top?operation_type=outcome&limit=5` |
+| "Outcome Alerts" card (threshold 30%) | `GET /api/metrics/alerts?group_by=month&threshold=0.3` |
+
+The segment selector adds `business_type=B2B|B2C` to the last four requests. That is why the UI does not call `/api/metrics/b2b` or `/api/metrics/b2c` (equivalent to filtering by `business_type`), nor the raw movements list `/api/metrics`; they remain available for API clients. Explore them at `/docs`.
 
 ---
 

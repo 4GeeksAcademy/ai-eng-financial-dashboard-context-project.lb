@@ -1,10 +1,14 @@
+import { type ReactNode } from 'react'
 import { LayoutDashboard } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface DashboardHeaderProps {
-  period?: string
+  period: string | null
+  loading?: boolean
+  actions?: ReactNode
 }
 
-export function DashboardHeader({ period = '2024 — Full Year' }: DashboardHeaderProps) {
+export function DashboardHeader({ period, loading, actions }: DashboardHeaderProps) {
   return (
     <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div className="flex items-center gap-3">
@@ -16,10 +20,15 @@ export function DashboardHeader({ period = '2024 — Full Year' }: DashboardHead
           <p className="text-xs text-muted-foreground mt-0.5">Executive metrics dashboard</p>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="inline-flex items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
-          {period}
-        </span>
+      <div className="flex flex-wrap items-center gap-2">
+        {actions}
+        {loading ? (
+          <Skeleton className="h-6 w-40 rounded-full" />
+        ) : (
+          <span className="inline-flex items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
+            {period ?? '—'}
+          </span>
+        )}
       </div>
     </header>
   )
