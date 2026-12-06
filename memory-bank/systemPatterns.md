@@ -16,7 +16,7 @@ Navegador ──► :5173  Vite dev server (contenedor frontend)
 ## Backend — [backend/app/](../backend/app)
 | Archivo | Responsabilidad |
 |---|---|
-| [main.py](../backend/app/main.py) | Crea `FastAPI(title="Financial Metrics API")`, añade `CORSMiddleware` e incluye el `router`. Sin *exception handlers* ni logging. |
+| [main.py](../backend/app/main.py) | Crea `FastAPI(title="Financial Metrics API")`, configura `CORSMiddleware` desde `CORS_ALLOW_ORIGINS` (sin credenciales, solo `GET`), incluye el `router` y registra `handle_unexpected_error` (`500` uniforme + `logger.exception`). |
 | [routes.py](../backend/app/routes.py) (431 líneas) | **Todo lo demás en un único módulo**: tipos `Literal`, modelos Pydantic, generador de datos mock, filtros, agregaciones y los 9 endpoints. |
 
 Patrones observados en `routes.py`:

@@ -115,7 +115,7 @@ if previous_net != 0:
 ```
 
 ### 6. Errores uniformes
-`main.py` registra un `exception_handler` que devuelve `{"detail": str, "code": str}` y registra la traza con `logging`. No se dejan escapar excepciones genéricas como `500` sin registrar.
+[main.py](../../backend/app/main.py) registra `handle_unexpected_error`: cualquier excepción no prevista responde `500` con `{"detail": "Internal server error", "code": "internal_error"}` y deja la traza en el logger `app` (`logger.exception`). Nunca se devuelve al cliente el mensaje interno de la excepción. Los errores de validación siguen siendo `422` de FastAPI. Para nuevos errores de dominio, se añade un `exception_handler` específico con su propio `code`.
 
 ### 7. Naming
 - Funciones en `snake_case` que empiezan por un verbo: `build_*`, `filter_*`, `calculate_*`, `detect_*`, `summarize_*`.
@@ -124,7 +124,7 @@ if previous_net != 0:
 - Términos de dominio canónicos: `income`, `outcome`, `movement`, `business_type`, `net`. No introducir sinónimos (`expense`, `revenue`).
 
 ### 8. Configuración segura por defecto
-- CORS: orígenes leídos de una variable de entorno. Nunca combinar `allow_origins=["*"]` con `allow_credentials=True`, como hace hoy [main.py](../../backend/app/main.py).
+- CORS: orígenes leídos de `CORS_ALLOW_ORIGINS` (lista separada por comas; por defecto `http://localhost:5173,http://127.0.0.1:5173`), con `allow_credentials=False` y solo `GET`, porque la API es de solo lectura y no usa cookies. Nunca `allow_origins=["*"]` con `allow_credentials=True`. El frontend normal no necesita CORS porque va por el proxy del mismo origen (Vite o nginx).
 - `debugpy` y `uvicorn --reload` son exclusivos de desarrollo (ver [dev-environment.md](./dev-environment.md)).
 
 ### 9. Dependencias y calidad

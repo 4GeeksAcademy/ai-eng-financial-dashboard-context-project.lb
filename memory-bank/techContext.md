@@ -62,8 +62,9 @@ docker compose exec frontend npm test        # también: npm run lint, npm run b
 |---|---|---|
 | `API_PROXY_TARGET` | [vite.config.ts](../frontend/vite.config.ts) (proxy de `/api` y `/health`) | `http://localhost:8000`; Compose: `http://backend:8000` |
 | `VITE_API_BASE_URL` | [metrics-api.ts](../frontend/src/lib/metrics-api.ts) | `""` (usa el proxy) |
+| `CORS_ALLOW_ORIGINS` | [main.py](../backend/app/main.py) | `http://localhost:5173,http://127.0.0.1:5173` |
 
-- CORS en [main.py](../backend/app/main.py): `allow_origins=["*"]` con `allow_credentials=True`.
+- CORS en [main.py](../backend/app/main.py): orígenes de `CORS_ALLOW_ORIGINS`, `allow_credentials=False`, solo `GET`. Errores no previstos → `500` `{"detail", "code"}` y traza en el logger `app`.
 - Alias `@` → `src` en `vite.config.ts` y [tsconfig.app.json](../frontend/tsconfig.app.json). `verbatimModuleSyntax: true`; `strict` no está declarado.
 - `frontend/.env.example` y `frontend/package-lock.json` están restringidos por la política de exclusión de contenido y no se han leído.
 

@@ -5,6 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app import routes
+from app.main import get_cors_allow_origins
 from app.routes import (
     build_metrics_facets,
     filter_movements_by_date,
@@ -299,4 +301,38 @@ def test_endpoints_reject_invalid_query_params(path, params):
     response = client.get(path, params=params)
 
     assert response.status_code == 422
+
+def test_cors_allows_configured_origin_without_credentials():
+    response = client.get("/health", headers={"Origin": "http://localhost:5173"})
+
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "access-control-allow-credentials" not in response.headers
+
+
+def test_cors_does_not_reflect_unknown_origin():
+    response = client.get("/health", headers={"Origin": "http://evil.example"})
+
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_allow_origins_reads_comma_separated_env(monkeypatch):
+    monkeypatch.setenv("CORS_ALLOW_ORIGINS", " https://a.example , https://b.example,")
+
+    assert get_cors_allow_origins() == ["https://a.example", "https://b.example"]
+
+
+def test_unexpected_error_returns_uniform_500_and_is_logged(monkeypatch, caplog):
+    def broken_generator(**_):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(routes, "generate_mock_movements", broken_generator)
+    safe_client = TestClient(app, raise_server_exceptions=False)
+
+    with caplog.at_level("ERROR", logger="app"):
+        response = safe_client.get("/api/metrics/facets")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error", "code": "internal_error"}
+    assert "Unhandled error on GET /api/metrics/facets" in caplog.text
+    assert "boom" in caplog.text
 

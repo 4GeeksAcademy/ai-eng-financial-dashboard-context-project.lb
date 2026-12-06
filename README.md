@@ -44,7 +44,7 @@ docker compose up --build
 
 The frontend uses the Vite proxy for `/api` and `/health` by default, so no extra environment variables are required with Docker Compose or Codespaces.
 The proxy target is read from `API_PROXY_TARGET`: Docker Compose sets it to `http://backend:8000`, and when you run `npm run dev` directly on your machine it falls back to `http://localhost:8000`.
-If you need the browser to call a different backend origin directly (bypassing the proxy), copy `frontend/.env.example` to `.env` and set `VITE_API_BASE_URL`.
+If you need the browser to call a different backend origin directly (bypassing the proxy), copy `frontend/.env.example` to `.env` and set `VITE_API_BASE_URL`. The backend then has to allow that frontend origin: set `CORS_ALLOW_ORIGINS` on the backend to a comma-separated list of origins (default: `http://localhost:5173,http://127.0.0.1:5173`).
 
 - Frontend: http://localhost:5173
 - Backend: http://localhost:8000 (health check: http://localhost:8000/health, also reachable through the proxy at http://localhost:5173/health)
