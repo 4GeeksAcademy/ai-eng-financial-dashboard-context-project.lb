@@ -30,6 +30,8 @@ frontend/src/
    ├─ dashboard-data.ts       # orquesta las peticiones del dashboard y las transforma a modelos de UI
    ├─ financial-utils.ts      # funciones puras (+ financial-utils.test.ts al lado)
    └─ utils.ts                # cn() y helpers genéricos
+└─ test/
+   └─ react-tree.ts           # helpers de tests de componentes sin DOM (renderHtml, findHostElements)
 ```
 
 - `components/ui/` no importa nada de `components/dashboard/` ni de `lib/financial-*`.
@@ -43,7 +45,7 @@ frontend/src/
 | Componente | named export en `PascalCase` | `export function KPICard(...)` |
 | Props | `interface <Componente>Props` | `interface KPIRowProps` |
 | Acrónimos | en mayúsculas | `KPICard`, `KPIMetrics` |
-| Tests | junto al archivo, `*.test.ts` | `financial-utils.test.ts` |
+| Tests | junto al archivo, `*.test.ts(x)` | `financial-utils.test.ts`, `load-error-alert.test.tsx` |
 | Tipos del payload de la API | `snake_case` (formato del wire) | `FinancialMovement.create_date` |
 | Modelos de UI | `camelCase` | `KPIMetrics.totalIncome` |
 

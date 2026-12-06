@@ -12,7 +12,7 @@
 - Los datos dependen de `date.today()`, y el antiguo `test_metrics_comparison_returns_delta_fields` usaba `2025-03`, fuera de la ventana de datos, así que pasaba con todo a `0.0` (**T1**; corregido: ahora deriva las fechas de `facets` y comprueba valores).
 - El bug de zona horaria de `computeMonthlyData` no se detectaba porque Vitest corre en UTC (**T2**, comprobado; corregido al pasar a `/api/metrics/summary`).
 - Había aserciones condicionales que pasaban en vacío (**T3**; corregido en el test de alertas, ver §3).
-- No había tests de `422` (**T5**; corregido, ver §5). Sigue sin haber tests de componentes (**T6**).
+- No había tests de `422` (**T5**; corregido, ver §5). No había tests de componentes (**T6**; corregido, ver §7).
 
 ## Guía
 
@@ -78,7 +78,12 @@ TZ=America/Bogota npx vitest run
 Ejemplo existente en [financial-utils.test.ts](../../frontend/src/lib/financial-utils.test.ts): `formatMonthYearLabel("2025-12-01")` debe devolver `"Dec 2025"`, que en UTC−5 se desplazaría a noviembre si se parseara con `new Date()`.
 
 ### 7. Componentes
-Los componentes con ramas (`loading`, `error`, `empty`, `ready`) se prueban con `@testing-library/react` + `jsdom`, simulando `fetch` (o con `msw`). Nunca contra el backend real.
+Los componentes con ramas (`loading`, `error`, `empty`, `ready`) se prueban **sin DOM**, con los helpers de [react-tree.ts](../../frontend/src/test/react-tree.ts). No se usan `@testing-library/react` ni `jsdom` porque añadirlos cambiaría `package-lock.json`, que está restringido por la política de exclusión de contenido.
+
+- `renderHtml(<Componente … />)` (`react-dom/server`): se comprueba el HTML de cada estado (`data-slot="skeleton"` al cargar, texto vacío, valores formateados).
+- `findHostElements(Componente(props), "button")`: se llama al componente como función y se invocan sus `onClick` para comprobar los callbacks. Solo recorre lo que devuelve ese componente, no los componentes anidados.
+- Ejemplos: [dashboard-components.test.tsx](../../frontend/src/components/dashboard/dashboard-components.test.tsx) y [load-error-alert.test.tsx](../../frontend/src/components/dashboard/load-error-alert.test.tsx).
+- Limitación: no se pueden probar efectos (`useEffect`) ni el flujo de `App.tsx` con `fetch`. Si se levanta la restricción del lockfile, se pasará a testing-library + jsdom para cubrirlos.
 
 ### 8. Cobertura y configuración
 - Backend: `[tool.pytest.ini_options]` en `backend/pyproject.toml` con `pythonpath = ["."]`, en lugar del `sys.path.insert` de [conftest.py](../../backend/tests/conftest.py).
