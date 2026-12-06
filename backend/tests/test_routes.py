@@ -1,5 +1,7 @@
-from datetime import date
+import random
+from datetime import date, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -14,6 +16,24 @@ def test_generate_mock_movements_returns_full_year_sorted_data():
 
     assert len(movements) == 360
     assert movements == sorted(movements, key=lambda item: item.create_date)
+
+
+def test_generate_mock_movements_does_not_alter_global_random_state():
+    random.seed(1)
+    expected = random.random()
+
+    random.seed(1)
+    generate_mock_movements(seed=42)
+
+    assert random.random() == expected
+
+
+def test_generate_mock_movements_window_ends_before_given_today():
+    movements = generate_mock_movements(seed=42, today=date(2026, 6, 15))
+
+    assert movements[0].create_date >= date(2025, 6, 1)
+    assert movements[-1].create_date < date(2026, 6, 1)
+    assert movements == generate_mock_movements(seed=42, today=date(2026, 6, 15))
 
 
 def test_filter_movements_by_date_includes_range_edges():
@@ -154,20 +174,45 @@ def test_top_categories_returns_limited_sorted_categories():
     assert all(item["operation_type"] == "outcome" for item in payload)
 
 
-def test_metrics_comparison_returns_delta_fields():
+def _net_from_movements(start: date, end: date) -> float:
+    response = client.get(
+        "/api/metrics",
+        params={"start_date": start.isoformat(), "end_date": end.isoformat()},
+    )
+    assert response.status_code == 200
+    return sum(
+        item["amount"] if item["operation_type"] == "income" else -item["amount"]
+        for item in response.json()
+    )
+
+
+def test_metrics_comparison_returns_expected_delta_for_latest_month():
+    # Dates come from the data window, so the test does not expire as the rolling window moves.
+    max_date = date.fromisoformat(client.get("/api/metrics/facets").json()["max_date"])
+    start_date = max_date.replace(day=1)
+    previous_end = start_date - timedelta(days=1)
+    previous_start = previous_end - (max_date - start_date)
+
     response = client.get(
         "/api/metrics/comparison",
-        params={"start_date": "2025-03-01", "end_date": "2025-03-31"},
+        params={"start_date": start_date.isoformat(), "end_date": max_date.isoformat()},
     )
 
     assert response.status_code == 200
     payload = response.json()
-    assert set(payload.keys()) == {
-        "current_period",
-        "previous_period",
-        "delta_abs",
-        "delta_pct",
-    }
+    expected_current = _net_from_movements(start_date, max_date)
+    expected_previous = _net_from_movements(previous_start, previous_end)
+    assert expected_current != 0
+    assert expected_previous != 0
+    assert payload["current_period"] == pytest.approx(expected_current, abs=0.01)
+    assert payload["previous_period"] == pytest.approx(expected_previous, abs=0.01)
+    assert payload["delta_abs"] == pytest.approx(
+        expected_current - expected_previous, abs=0.01
+    )
+    assert payload["delta_pct"] == pytest.approx(
+        (expected_current - expected_previous) / abs(expected_previous) * 100,
+        abs=0.01,
+    )
 
 
 def test_metrics_alerts_returns_anomaly_candidates():
@@ -187,3 +232,4 @@ def test_metrics_alerts_returns_anomaly_candidates():
             "baseline_average",
             "increase_ratio",
         }
+
