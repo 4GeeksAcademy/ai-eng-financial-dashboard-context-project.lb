@@ -10,7 +10,7 @@
 
 ## Justificación
 - Los tipos `FinancialMovement`, `OperationType`, `Category` y `BusinessType` están duplicados a mano en Python y en TypeScript, sin ningún mecanismo que detecte divergencias (**A5**).
-- `getJson` en [metrics-api.ts](../../frontend/src/lib/metrics-api.ts) hace un cast del JSON sin validarlo (**E2**).
+- `getJson` en [metrics-api.ts](../../frontend/src/lib/metrics-api.ts) hacía un cast del JSON sin validarlo (**E2**; corregido con [api-validation.ts](../../frontend/src/lib/api-validation.ts)).
 - El frontend solo consumía `GET /api/metrics` y 7 endpoints no tenían consumidor (**A3**, desajuste X5 de [verificar.md](../../verificar.md)). Corregido: ahora usa `facets`, `summary`, `categories/top`, `comparison` y `alerts`.
 
 ## Guía
@@ -29,15 +29,19 @@ Objetivo a medio plazo: generar los tipos desde `/openapi.json` (`openapi-typesc
 
 ### 2. Validar en la frontera
 ```ts
-// ❌ metrics-api.ts (getJson) — confía ciegamente en el payload
+// ❌ versión anterior de getJson — confiaba ciegamente en el payload
 return (await response.json()) as T;
 ```
 
 ```ts
-// ✅ valida y falla pronto si el contrato cambia
+// ✅ actual: cada fetch* pasa un parser de api-validation.ts y getJson lo aplica
 const payload: unknown = await response.json();
-return FinancialMovementListSchema.parse(payload);
+return parse(payload, path);   // lanza ApiContractError con la ruta exacta: "/api/metrics/facets.business_types[1]"
 ```
+
+- Los parsers ([api-validation.ts](../../frontend/src/lib/api-validation.ts)) están escritos a mano (`object`, `arrayOf`, `oneOf`, `nullable`, `isoDate`) porque `package-lock.json` está restringido y no se pueden añadir dependencias como zod.
+- Al cambiar un modelo Pydantic se actualizan en el mismo commit su tipo TS **y** su parser. Los `oneOf` se construyen desde un `Record<Union, true>`, así que TypeScript falla si falta un miembro de la unión.
+- Los campos desconocidos se descartan; los que faltan o tienen otro tipo hacen fallar la petición, que la UI muestra como error con reintento.
 
 ### 3. Formato del wire
 - Los campos JSON se mantienen en `snake_case` (`create_date`, `operation_type`, `business_type`), como los produce FastAPI.

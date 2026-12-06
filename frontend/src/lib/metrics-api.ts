@@ -7,6 +7,14 @@ import {
   type MetricsSummaryItem,
   type TopCategoryItem,
 } from "./financial-types";
+import {
+  type Parser,
+  parseMetricsAlerts,
+  parseMetricsComparison,
+  parseMetricsFacets,
+  parseMetricsSummary,
+  parseTopCategories,
+} from "./api-validation";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -18,6 +26,7 @@ type QueryParams = Record<string, string | number | undefined>;
 async function getJson<T>(
   path: string,
   params: QueryParams,
+  parse: Parser<T>,
   signal?: AbortSignal,
 ): Promise<T> {
   const query = new URLSearchParams();
@@ -33,7 +42,8 @@ async function getJson<T>(
   if (!response.ok) {
     throw new Error(`Request to ${path} failed with status ${response.status}`);
   }
-  return (await response.json()) as T;
+  const payload: unknown = await response.json();
+  return parse(payload, path);
 }
 
 export function isAbortError(error: unknown): boolean {
@@ -41,7 +51,7 @@ export function isAbortError(error: unknown): boolean {
 }
 
 export function fetchMetricsFacets(signal?: AbortSignal): Promise<MetricsFacets> {
-  return getJson("/api/metrics/facets", {}, signal);
+  return getJson("/api/metrics/facets", {}, parseMetricsFacets, signal);
 }
 
 export function fetchMonthlySummary(
@@ -51,6 +61,7 @@ export function fetchMonthlySummary(
   return getJson(
     "/api/metrics/summary",
     { group_by: "month", business_type: businessType },
+    parseMetricsSummary,
     signal,
   );
 }
@@ -66,6 +77,7 @@ export function fetchTopOutcomeCategories(
       limit: TOP_CATEGORIES_LIMIT,
       business_type: businessType,
     },
+    parseTopCategories,
     signal,
   );
 }
@@ -78,6 +90,7 @@ export function fetchMetricsComparison(
   return getJson(
     "/api/metrics/comparison",
     { ...range, business_type: businessType },
+    parseMetricsComparison,
     signal,
   );
 }
@@ -93,6 +106,7 @@ export function fetchOutcomeAlerts(
       threshold: OUTCOME_ALERT_THRESHOLD,
       business_type: businessType,
     },
+    parseMetricsAlerts,
     signal,
   );
 }

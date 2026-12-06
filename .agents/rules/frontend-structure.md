@@ -26,6 +26,7 @@ frontend/src/
 └─ lib/
    ├─ financial-types.ts      # tipos de dominio y de la API
    ├─ metrics-api.ts          # único punto de fetch a /api/* (query params, AbortSignal, errores)
+   ├─ api-validation.ts       # parsers en tiempo de ejecución de cada payload (+ test)
    ├─ dashboard-data.ts       # orquesta las peticiones del dashboard y las transforma a modelos de UI
    ├─ financial-utils.ts      # funciones puras (+ financial-utils.test.ts al lado)
    └─ utils.ts                # cn() y helpers genéricos
