@@ -10,14 +10,15 @@
 | Frontend | React 19, TypeScript ~6.0, Vite 8 | [package.json](../frontend/package.json) |
 | Estilos | Tailwind CSS 4 (`@tailwindcss/vite`), componentes estilo shadcn/ui | [components.json](../frontend/components.json), [index.css](../frontend/src/index.css) |
 | Gráficos | Recharts 3 | `package.json` |
-| Tests | pytest + httpx (`TestClient`) en backend; Vitest 4 en frontend | `requirements.txt`, `package.json` |
+| Tests | pytest + httpx (`TestClient`) en backend; Vitest 4 en frontend | [requirements-dev.txt](../backend/requirements-dev.txt), `package.json` |
 | Lint | ESLint 9 + typescript-eslint + react-hooks (solo frontend) | [eslint.config.js](../frontend/eslint.config.js) |
-| Contenedores | Docker + Docker Compose | [docker-compose.yml](../docker-compose.yml) |
+| Contenedores | Docker + Docker Compose (desarrollo y producción); nginx en producción | [docker-compose.yml](../docker-compose.yml), [docker-compose.prod.yml](../docker-compose.prod.yml) |
 
 ## Dependencias clave
 
-**Backend** — [requirements.txt](../backend/requirements.txt), **sin versiones fijadas** y runtime y desarrollo mezclados:
-`fastapi`, `uvicorn[standard]`, `debugpy`, `pytest`, `pytest-cov`, `httpx`.
+**Backend** — versiones fijadas y separadas:
+- Runtime, en [requirements.txt](../backend/requirements.txt): `fastapi==0.165.0`, `uvicorn[standard]==0.55.0`.
+- Desarrollo, en [requirements-dev.txt](../backend/requirements-dev.txt) (incluye `-r requirements.txt`): `debugpy`, `httpx`, `pytest`, `pytest-cov`. Solo lo instala el target `dev` del Dockerfile.
 
 **Frontend** — [package.json](../frontend/package.json):
 - Runtime: `react`, `react-dom`, `recharts`, `lucide-react` (iconos), `class-variance-authority`, `clsx`, `tailwind-merge` (helper `cn()` en [utils.ts](../frontend/src/lib/utils.ts)).
@@ -28,22 +29,33 @@
 **No hay.** Los datos se generan en memoria en cada petición (`generate_mock_movements(seed=42)` en [routes.py](../backend/app/routes.py)). No hay ORM, driver ni servicio de BD en `requirements.txt` ni en `docker-compose.yml`.
 
 ## Docker
-[docker-compose.yml](../docker-compose.yml) define dos servicios, ambos en **modo desarrollo** (no existe configuración de producción):
+Ambos Dockerfiles son multi-stage, con targets `dev` y `prod`.
+
+**Desarrollo** — [docker-compose.yml](../docker-compose.yml):
 
 | Servicio | Imagen base | Puertos | Comando | Volúmenes |
 |---|---|---|---|---|
-| `backend` | `python:3.13-slim` | `8000` (API), `5678` (debugpy) | `python -m debugpy --listen 0.0.0.0:5678 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload` | `./backend:/app` |
-| `frontend` | `node:24-alpine` | `5173` | `npm run dev -- --host 0.0.0.0 --port 5173` | `./frontend:/app`, `/app/node_modules` (anónimo) |
+| `backend` (`dev`) | `python:3.13-slim` | `8000` (API), `5678` (debugpy) | `python -m debugpy --listen 0.0.0.0:5678 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload` | `./backend:/app` |
+| `frontend` (`dev`) | `node:24-alpine` | `5173` | `npm run dev -- --host 0.0.0.0 --port 5173` | `./frontend:/app`, `/app/node_modules` (anónimo) |
 
-- `frontend` recibe `API_PROXY_TARGET=http://backend:8000` y declara `depends_on: backend`, sin `healthcheck`.
-- La imagen del frontend usa `npm install`, no `npm ci`.
-- Comandos:
-  ```bash
-  docker compose up --build -d   # levantar
-  docker compose down            # apagar
-  docker compose exec backend  python -m pytest -q
-  docker compose exec frontend npm test        # también: npm run lint, npm run build
-  ```
+- `backend` tiene `healthcheck` (`urllib` → `/health`), y `frontend` espera a `service_healthy`.
+- `frontend` recibe `API_PROXY_TARGET=http://backend:8000`. La imagen instala con `npm ci`.
+
+**Producción** — [docker-compose.prod.yml](../docker-compose.prod.yml):
+
+| Servicio | Imagen base | Puertos | Comando |
+|---|---|---|---|
+| `backend` (`prod`) | `python:3.13-slim` | `expose: 8000` (no publicado en el host) | `uvicorn app.main:app --host 0.0.0.0 --port 8000` |
+| `frontend` (`prod`) | `nginx:1.29-alpine` | `8080:80` | sirve `dist/` y hace proxy de `/api/` y `/health` ([default.conf.template](../frontend/nginx/default.conf.template)) |
+
+Comandos:
+```bash
+docker compose up --build -d                              # desarrollo
+docker compose -f docker-compose.prod.yml up --build -d   # producción (http://localhost:8080)
+docker compose down
+docker compose exec backend  python -m pytest -q
+docker compose exec frontend npm test        # también: npm run lint, npm run build
+```
 
 ## Configuración y variables de entorno
 | Variable | Dónde se lee | Valor por defecto |
@@ -62,3 +74,4 @@
 | http://localhost:8000/health y http://localhost:5173/health | `{"status":"ok"}` |
 | http://localhost:8000/docs | Swagger (`Financial Metrics API`) |
 | `localhost:5678` | debugpy (attach remoto, no espera al cliente) |
+| http://localhost:8080 | Stack de producción (nginx) |

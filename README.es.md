@@ -51,6 +51,17 @@ Si necesitas que el navegador llame directamente a otro backend (sin pasar por e
 - Documentación API: http://localhost:8000/docs
 - Depurador de Python (debugpy): `localhost:5678` — conéctate desde VS Code con una configuración "Python: Remote Attach" (el backend arranca sin esperar al depurador)
 
+Las dependencias de Python del backend tienen versión fijada: las de ejecución en `backend/requirements.txt` y las de desarrollo y test (`debugpy`, `pytest`, `pytest-cov`, `httpx`) en `backend/requirements-dev.txt`, que solo instala la imagen de desarrollo.
+
+### Stack tipo producción
+
+```bash
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+- App: http://localhost:8080. nginx sirve el frontend compilado y hace de proxy de `/api` y `/health` hacia el backend.
+- El backend ejecuta `uvicorn` sin depurador, sin `--reload` y sin dependencias de desarrollo, y no se publica en el host.
+
 ### Endpoints de la API y uso en el frontend
 
 La interfaz del dashboard obtiene todas sus cifras de agregaciones del backend (sin cálculos de negocio en el navegador):

@@ -51,6 +51,17 @@ If you need the browser to call a different backend origin directly (bypassing t
 - API documentation: http://localhost:8000/docs
 - Python debugger (debugpy): `localhost:5678` — attach from VS Code with a "Python: Remote Attach" configuration (the backend does not wait for the debugger to start)
 
+Backend Python dependencies are pinned: runtime packages in `backend/requirements.txt` and development/test tools (`debugpy`, `pytest`, `pytest-cov`, `httpx`) in `backend/requirements-dev.txt`, which only the development image installs.
+
+### Production-like stack
+
+```bash
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+- App: http://localhost:8080. nginx serves the built frontend and proxies `/api` and `/health` to the backend.
+- The backend runs plain `uvicorn` (no debugger, no `--reload`, no dev dependencies) and is not published on the host.
+
 ### API endpoints and frontend usage
 
 The dashboard UI gets all its figures from backend aggregations (no business calculations in the browser):
