@@ -105,7 +105,7 @@ Si dos componentes comparten más de ~10 líneas de JSX o tipos, se extrae un co
 - Comillas dobles y punto y coma, como en [App.tsx](../../frontend/src/App.tsx) y [financial-utils.ts](../../frontend/src/lib/financial-utils.ts). Al editar un archivo con otro estilo no se reformatea entero; se adoptará Prettier para unificar.
 - Imports de tipos con `type`: `import { type FinancialMovement } from "@/lib/financial-types"` (requerido por `verbatimModuleSyntax`).
 - Usar el alias `@/` en lugar de rutas relativas largas.
-- `tsconfig.app.json` debe declarar `"strict": true`. Las aserciones no nulas (`!`) se justifican con un comentario.
+- `tsconfig.app.json` y `tsconfig.node.json` declaran `"strict": true`; no se desactiva ni se relaja por archivo. Las aserciones no nulas (`!`) se justifican con un comentario.
 
 ### 10. Sin código muerto
 No se mantienen archivos, exports ni assets sin referencias. Ejemplo: `src/lib/mock-data.ts` (datos de 2024 que nunca se importaban) fue eliminado. Los datos de ejemplo para tests viven en los propios tests.

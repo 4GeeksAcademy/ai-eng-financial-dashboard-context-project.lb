@@ -65,7 +65,7 @@ docker compose exec frontend npm test        # también: npm run lint, npm run b
 | `CORS_ALLOW_ORIGINS` | [main.py](../backend/app/main.py) | `http://localhost:5173,http://127.0.0.1:5173` |
 
 - CORS en [main.py](../backend/app/main.py): orígenes de `CORS_ALLOW_ORIGINS`, `allow_credentials=False`, solo `GET`. Errores no previstos → `500` `{"detail", "code"}` y traza en el logger `app`.
-- Alias `@` → `src` en `vite.config.ts` y [tsconfig.app.json](../frontend/tsconfig.app.json). `verbatimModuleSyntax: true`; `strict` no está declarado.
+- Alias `@` → `src` en `vite.config.ts` y [tsconfig.app.json](../frontend/tsconfig.app.json). `verbatimModuleSyntax: true` y `strict: true`.
 - `frontend/.env.example` y `frontend/package-lock.json` están restringidos por la política de exclusión de contenido y no se han leído.
 
 ## URLs locales
