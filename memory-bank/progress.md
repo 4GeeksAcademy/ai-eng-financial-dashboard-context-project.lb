@@ -1,38 +1,44 @@
 # Progress
 
-> Última verificación: 2026-12-06 sobre el commit `87a1835`, ejecutando los comandos dentro de `docker compose`.
+> Última verificación: 2026-12-06 en la rama `chore/verification-fixes` (5 commits sobre `113ddae`, pendiente de PR a `main`), ejecutando los comandos dentro de `docker compose`. El detalle de cada comprobación está en [verificar.md](../verificar.md).
 
 ## Estado actual
-Aplicación funcional en modo desarrollo. El dashboard consume las agregaciones del backend y filtra por segmento B2B/B2C. Ya existen la auditoría ([verificar.md](../verificar.md)), el análisis ([hallazgos.md](../hallazgos.md)) y 6 reglas en [.agents/rules/](../.agents/rules). Este *memory bank* se acaba de crear; `.agents/skills/` aún no existe.
+Aplicación funcional en desarrollo (`docker-compose.yml`) y con un stack tipo producción (`docker-compose.prod.yml`, nginx en `:8080`). El dashboard consume las agregaciones del backend y filtra por segmento B2B/B2C. Existen la auditoría ([verificar.md](../verificar.md)), el análisis ([hallazgos.md](../hallazgos.md)), 6 reglas en [.agents/rules/](../.agents/rules), 3 skills en [.agents/skills/](../.agents/skills) y este *memory bank*.
 
 ## Qué funciona (comprobado)
 | Comprobación | Resultado |
 |---|---|
-| `docker compose up --build -d` | ambos contenedores arrancan |
-| `pytest -q` (backend) | **15 passed**, 1 warning (deprecación de `httpx` en `starlette.testclient`) |
-| `npm test` (Vitest) | **10 passed** |
+| `docker compose up --build -d` | backend `healthy`, frontend `Up` |
+| `pytest -q` (backend) | **42 passed**, 2 warnings (deprecación de `httpx` en `starlette.testclient` y de `opentelemetry._logs`) |
+| `npm test` (Vitest), también con `TZ=America/Bogota` | **10 passed** |
 | `npm run lint` | sin errores |
 | `npm run build` | OK, con aviso de chunk de **590 kB** (> 500 kB) |
 | `curl :8000/health` y `curl :5173/health` | `{"status":"ok"}` |
 | `GET /api/metrics/facets` | `min_date 2025-12-02`, `max_date 2026-11-27` |
+| Rango de fechas invertido en cualquier endpoint | `422` con `msg: "start_date must be on or before end_date"` |
+| `docker compose -f docker-compose.prod.yml up --build -d` | `:8080` → `200` en `/`, `/health`, `/api/...` y rutas SPA |
 
-Corregido en commits recientes (ver tabla ❌ de [verificar.md](../verificar.md)):
+Corregido recientemente (ver tabla ❌ de [verificar.md](../verificar.md)):
 - La cabecera muestra el periodo real (antes estaba fija en `2024 - Full Year`).
-- La UI consume `facets`, `summary`, `comparison`, `categories/top` y `alerts`; KPIs y gráficos ya no se calculan desde los movimientos crudos.
+- La UI consume `facets`, `summary`, `comparison`, `categories/top` y `alerts`.
 - Proxy configurable con `API_PROXY_TARGET`, que también reenvía `/health`.
-- Peticiones cancelables con `AbortController`, errores registrados con `console.error`, mensaje de error en inglés.
-- `mock-data.ts` eliminado, `<title>` descriptivo y puerto `5678` documentado.
+- **A2** Generador `random.Random` local, con `today` inyectable.
+- **E5** Rangos de fechas invertidos → `422`, con las dependencias `get_date_range` y `get_required_date_range` en `routes.py`.
+- **E6** `build_metrics_facets([])` devuelve listas vacías y `min_date`/`max_date` a `null`. El tipo TS es `string | null`, y el frontend muestra `—` como periodo y el mensaje de error si no hay fechas.
+- **T1** El test de `comparison` usa el último mes de datos y comprueba valores.
+- **T5** Tests de `422`: rango invertido en los 7 endpoints con fechas, `Literal` inválidos, `limit` 0/21, `threshold` −1, fecha mal formada y `/comparison` sin fechas.
+- **D2/D7** Versiones Python fijadas (`requirements.txt` + `requirements-dev.txt`), `npm ci` y `healthcheck`.
+- **A7** Targets `prod` sin `debugpy` ni `--reload`, y stack de producción con nginx.
 
 ## Deuda técnica
 IDs de [hallazgos.md](../hallazgos.md).
 
 **Backend**
-- **A1** `routes.py` concentra modelos, datos, lógica y endpoints (391 líneas).
-- **A2** `random.seed()` global y datos regenerados en cada endpoint.
+- **A1** `routes.py` concentra modelos, datos, lógica y endpoints (431 líneas).
+- **A2** (resto) Los datos se siguen regenerando en cada endpoint (`generate_mock_movements(seed=42)` repetido), sin `Depends`.
 - **A4** Filtro `business_type` copiado en 4 endpoints.
-- **E5** Rango invertido aceptado: `GET /api/metrics?start_date=2026-05-01&end_date=2026-01-01` → `200 []` (comprobado hoy).
-- **E6** `build_metrics_facets([])` lanza `IndexError`; sin *exception handler* ni logging.
-- CORS `allow_origins=["*"]` + `allow_credentials=True`.
+- **E6** (resto) Sin *exception handler* uniforme ni logging en `main.py`.
+- CORS `allow_origins=["*"]` + `allow_credentials=True`: refleja cualquier `Origin` con credenciales (comprobado).
 
 **Frontend**
 - **E2** `getJson` devuelve `response.json() as T` sin validar.
@@ -43,20 +49,18 @@ IDs de [hallazgos.md](../hallazgos.md).
 - `src/assets/hero.png` sin uso (restringido por la política de exclusión; no se puede tocar).
 
 **Testing**
-- **T1** `test_metrics_comparison_returns_delta_fields` usa `2025-03`, fuera de la ventana de datos, y solo comprueba claves.
 - **T3** Aserción condicional (`if payload:`) en `test_metrics_alerts_returns_anomaly_candidates`.
-- **T5/T6** Sin tests de `422` ni de componentes.
+- **T6** Sin tests de componentes.
+- Avisos de deprecación en pytest (`httpx` → `httpx2`, `opentelemetry._logs`).
 
 **DX / Infra**
 - **D1** Sin CI (`.github/` no existe).
-- **D2/D7** Dependencias Python sin versión; `npm install` en lugar de `npm ci`; sin `healthcheck` en Compose.
-- **A7** Solo existe configuración de desarrollo (`debugpy` y `--reload` siempre activos).
+- La rama `chore/verification-fixes` está pendiente de *push* y PR a `main`.
 
 ## Prioridades inmediatas
-1. **Validar rangos de fechas** (E5) con `422` y tests negativos (T5).
-2. **Arreglar tests frágiles** (T1, T3): fechas relativas o tiempo congelado, y aserciones sobre valores.
-3. **CI mínima** (D1) que ejecute pytest, Vitest, lint y build.
-4. **Builds reproducibles** (D2/D7): fijar versiones, `npm ci` y `healthcheck` del backend.
-5. **Robustez del backend** (A2, A4, E6): `random.Random` local, filtro único y manejo de lista vacía.
-6. **Frontend**: validar respuestas (E2), separar error de vacío con reintento (E4) y activar `strict` (D5).
-7. Crear `.agents/skills/` para completar la estructura esperada en [AGENTS.md](../AGENTS.md).
+1. **Abrir PR** de `chore/verification-fixes` a `main`.
+2. **CORS seguro**: orígenes desde una variable de entorno, sin `*` con credenciales.
+3. **T3**: test de alertas con *fixture* controlada y aserciones exactas.
+4. **CI mínima** (D1) que ejecute pytest, Vitest, lint y build.
+5. **Robustez del backend** (A4, E6): filtro único por `business_type` y *exception handler* con logging.
+6. **Frontend**: validar respuestas (E2), separar error de vacío con reintento (E4), activar `strict` (D5) y *code splitting*.
