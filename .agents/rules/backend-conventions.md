@@ -128,5 +128,5 @@ if previous_net != 0:
 - `debugpy` y `uvicorn --reload` son exclusivos de desarrollo (ver [dev-environment.md](./dev-environment.md)).
 
 ### 9. Dependencias y calidad
-- Versiones fijadas en `requirements.txt` (runtime) y `requirements-dev.txt` (`pytest`, `pytest-cov`, `httpx`, `debugpy`).
+- Versiones fijadas en `requirements.txt` (runtime) y `requirements-dev.txt` (`pytest`, `pytest-cov`, `httpx2`, `debugpy`).
 - Formateo y lint con `ruff format` + `ruff check`, y tipado con `mypy`. La configuración vive en `backend/pyproject.toml`.

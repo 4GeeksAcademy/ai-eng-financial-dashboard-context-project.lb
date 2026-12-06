@@ -10,7 +10,7 @@
 | Frontend | React 19, TypeScript ~6.0, Vite 8 | [package.json](../frontend/package.json) |
 | Estilos | Tailwind CSS 4 (`@tailwindcss/vite`), componentes estilo shadcn/ui | [components.json](../frontend/components.json), [index.css](../frontend/src/index.css) |
 | Gráficos | Recharts 3 | `package.json` |
-| Tests | pytest + httpx (`TestClient`) en backend; Vitest 4 en frontend | [requirements-dev.txt](../backend/requirements-dev.txt), `package.json` |
+| Tests | pytest + httpx2 (`TestClient`) en backend; configuración en [pyproject.toml](../backend/pyproject.toml), donde las `DeprecationWarning` nuevas hacen fallar la suite; Vitest 4 en frontend | [requirements-dev.txt](../backend/requirements-dev.txt), `package.json` |
 | Lint | ESLint 9 + typescript-eslint + react-hooks (solo frontend) | [eslint.config.js](../frontend/eslint.config.js) |
 | Contenedores | Docker + Docker Compose (desarrollo y producción); nginx en producción | [docker-compose.yml](../docker-compose.yml), [docker-compose.prod.yml](../docker-compose.prod.yml) |
 
@@ -18,7 +18,7 @@
 
 **Backend** — versiones fijadas y separadas:
 - Runtime, en [requirements.txt](../backend/requirements.txt): `fastapi==0.165.0`, `uvicorn[standard]==0.55.0`.
-- Desarrollo, en [requirements-dev.txt](../backend/requirements-dev.txt) (incluye `-r requirements.txt`): `debugpy`, `httpx`, `pytest`, `pytest-cov`. Solo lo instala el target `dev` del Dockerfile.
+- Desarrollo, en [requirements-dev.txt](../backend/requirements-dev.txt) (incluye `-r requirements.txt`): `debugpy`, `httpx2`, `pytest`, `pytest-cov`. Solo lo instala el target `dev` del Dockerfile.
 
 **Frontend** — [package.json](../frontend/package.json):
 - Runtime: `react`, `react-dom`, `recharts`, `lucide-react` (iconos), `class-variance-authority`, `clsx`, `tailwind-merge` (helper `cn()` en [utils.ts](../frontend/src/lib/utils.ts)).
