@@ -8,7 +8,10 @@ from app.main import app
 from app import routes
 from app.main import get_cors_allow_origins
 from app.routes import (
+    FinancialMovement,
+    MetricsSummaryItem,
     build_metrics_facets,
+    detect_outcome_alerts,
     filter_movements_by_date,
     generate_mock_movements,
 )
@@ -221,23 +224,62 @@ def test_metrics_comparison_returns_expected_delta_for_latest_month():
     )
 
 
-def test_metrics_alerts_returns_anomaly_candidates():
+def _summary_item(period: str, outcome: float) -> MetricsSummaryItem:
+    return MetricsSummaryItem(period=period, income=0.0, outcome=outcome, net=-outcome)
+
+
+def _outcome(day: date, amount: float) -> FinancialMovement:
+    return FinancialMovement(
+        create_date=day,
+        amount=amount,
+        operation_type="outcome",
+        category="operational",
+        business_type="B2B",
+    )
+
+
+def test_detect_outcome_alerts_flags_known_spike():
+    summary = [
+        _summary_item("2026-01", 100),
+        _summary_item("2026-02", 100),
+        _summary_item("2026-03", 200),
+    ]
+
+    alerts = detect_outcome_alerts(summary, threshold=0.3)
+
+    assert [alert.period for alert in alerts] == ["2026-03"]
+    assert alerts[0].outcome_total == 200
+    assert alerts[0].baseline_average == 100
+    assert alerts[0].increase_ratio == 1.0
+
+
+def test_detect_outcome_alerts_requires_increase_above_threshold():
+    summary = [_summary_item("2026-01", 100), _summary_item("2026-02", 130)]
+
+    assert detect_outcome_alerts(summary, threshold=0.3) == []
+
+
+def test_metrics_alerts_endpoint_returns_spike_from_data(monkeypatch):
+    movements = [
+        _outcome(date(2026, 1, 10), 100),
+        _outcome(date(2026, 2, 10), 100),
+        _outcome(date(2026, 3, 10), 200),
+    ]
+    monkeypatch.setattr(routes, "generate_mock_movements", lambda **_: movements)
+
     response = client.get(
-        "/api/metrics/alerts",
-        params={"threshold": 0.2, "group_by": "month"},
+        "/api/metrics/alerts", params={"threshold": 0.3, "group_by": "month"}
     )
 
     assert response.status_code == 200
-    payload = response.json()
-    assert isinstance(payload, list)
-    if payload:
-        first = payload[0]
-        assert set(first.keys()) == {
-            "period",
-            "outcome_total",
-            "baseline_average",
-            "increase_ratio",
+    assert response.json() == [
+        {
+            "period": "2026-03",
+            "outcome_total": 200.0,
+            "baseline_average": 100.0,
+            "increase_ratio": 1.0,
         }
+    ]
 
 
 def test_build_metrics_facets_handles_empty_movements():
@@ -301,6 +343,7 @@ def test_endpoints_reject_invalid_query_params(path, params):
     response = client.get(path, params=params)
 
     assert response.status_code == 422
+
 
 def test_cors_allows_configured_origin_without_credentials():
     response = client.get("/health", headers={"Origin": "http://localhost:5173"})

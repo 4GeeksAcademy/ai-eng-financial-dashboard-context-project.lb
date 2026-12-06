@@ -11,7 +11,7 @@
 ## Justificación
 - Los datos dependen de `date.today()`, y el antiguo `test_metrics_comparison_returns_delta_fields` usaba `2025-03`, fuera de la ventana de datos, así que pasaba con todo a `0.0` (**T1**; corregido: ahora deriva las fechas de `facets` y comprueba valores).
 - El bug de zona horaria de `computeMonthlyData` no se detectaba porque Vitest corre en UTC (**T2**, comprobado; corregido al pasar a `/api/metrics/summary`).
-- Hay aserciones condicionales que pasan en vacío (**T3**).
+- Había aserciones condicionales que pasaban en vacío (**T3**; corregido en el test de alertas, ver §3).
 - No había tests de `422` (**T5**; corregido, ver §5). Sigue sin haber tests de componentes (**T6**).
 
 ## Guía
@@ -39,7 +39,7 @@ def test_metrics_comparison_returns_expected_delta(): ...
 
 ### 3. Aserciones sobre comportamiento, nunca condicionales
 ```python
-# ❌ test_metrics_alerts_returns_anomaly_candidates — pasa aunque no haya alertas
+# ❌ antiguo test_metrics_alerts_returns_anomaly_candidates — pasaba aunque no hubiera alertas
 if payload:
     first = payload[0]
     assert set(first.keys()) == {...}
@@ -52,6 +52,8 @@ alerts = detect_outcome_alerts(summary, threshold=0.3)
 assert [a.period for a in alerts] == ["2026-03"]
 assert alerts[0].increase_ratio == 1.0
 ```
+
+Para un test de endpoint con valores exactos, se sustituye la fuente de datos con `monkeypatch.setattr(routes, "generate_mock_movements", lambda **_: movements)`, como hace `test_metrics_alerts_endpoint_returns_spike_from_data`.
 
 ### 4. Funciones puras con fixtures mínimas
 `summarize_movements`, `build_top_categories`, `calculate_net_value` y `detect_outcome_alerts` se prueban con 2–5 movimientos construidos a mano. El estilo de referencia es [financial-utils.test.ts](../../frontend/src/lib/financial-utils.test.ts), con `sampleMovements` explícitos y resultados exactos. Los tests de endpoint se limitan a parámetros, códigos HTTP y forma de la respuesta.
