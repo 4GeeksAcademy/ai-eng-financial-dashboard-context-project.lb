@@ -19,6 +19,26 @@ export default defineConfig(({ mode }) => {
         "/health": backendProxy,
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          // Split vendors so app changes do not invalidate their cache and no chunk exceeds 500 kB.
+          codeSplitting: {
+            groups: [
+              {
+                name: "react-vendor",
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              },
+              {
+                name: "charts-vendor",
+                test: /node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor|es-toolkit|immer|redux|@reduxjs|reselect|decimal\.js-light|react-redux|use-sync-external-store|tiny-invariant|eventemitter3)[\\/]/,
+              },
+              { name: "vendor", test: /node_modules[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

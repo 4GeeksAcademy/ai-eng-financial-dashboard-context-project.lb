@@ -24,6 +24,7 @@
 - Runtime: `react`, `react-dom`, `recharts`, `lucide-react` (iconos), `class-variance-authority`, `clsx`, `tailwind-merge` (helper `cn()` en [utils.ts](../frontend/src/lib/utils.ts)).
 - Dev: `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `@vitest/coverage-v8`, `eslint`, `tailwindcss`.
 - Scripts: `dev`, `build` (`tsc -b && vite build`), `lint`, `preview`, `test`, `test:watch`, `test:coverage`.
+- Build: [vite.config.ts](../frontend/vite.config.ts) separa las dependencias en `react-vendor` (~190 kB), `charts-vendor` (Recharts y d3, ~354 kB) y `vendor`, con el código de la app en `index` (~20 kB). Ningún chunk supera 500 kB y un cambio en la app no invalida la caché de las dependencias. Si se añade una dependencia grande, se le asigna un grupo en `codeSplitting.groups`.
 
 ## Base de datos
 **No hay.** Los datos se generan en memoria en cada petición (`generate_mock_movements(seed=42)` en [routes.py](../backend/app/routes.py)). No hay ORM, driver ni servicio de BD en `requirements.txt` ni en `docker-compose.yml`.
