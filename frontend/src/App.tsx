@@ -4,6 +4,7 @@ import { ComparisonCard } from "@/components/dashboard/comparison-card";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { IncomeOutcomeChart } from "@/components/dashboard/income-outcome-chart";
 import { KPIRow } from "@/components/dashboard/kpi-row";
+import { LoadErrorAlert } from "@/components/dashboard/load-error-alert";
 import { OutcomeAlertsCard } from "@/components/dashboard/outcome-alerts-card";
 import { ProfitPercentChart } from "@/components/dashboard/profit-percent-chart";
 import { TopCategoriesCard } from "@/components/dashboard/top-categories-card";
@@ -32,8 +33,11 @@ function App() {
   const [facets, setFacets] = useState<MetricsFacets | null>(null);
   const [result, setResult] = useState<DashboardResult | null>(null);
   const [facetsFailed, setFacetsFailed] = useState(false);
+  // Bumped by "Retry" to re-run the requests that failed.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (facets) return;
     const controller = new AbortController();
     fetchMetricsFacets(controller.signal)
       .then(setFacets)
@@ -43,7 +47,7 @@ function App() {
         setFacetsFailed(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [facets, attempt]);
 
   useEffect(() => {
     if (!facets) return;
@@ -56,7 +60,13 @@ function App() {
         setResult({ segment, data: null });
       });
     return () => controller.abort();
-  }, [facets, segment]);
+  }, [facets, segment, attempt]);
+
+  const retry = () => {
+    setFacetsFailed(false);
+    setResult(null);
+    setAttempt((value) => value + 1);
+  };
 
   // Derived (not stored) so that switching segment shows skeletons until that segment's data arrives.
   const loading = !facetsFailed && result?.segment !== segment;
@@ -89,46 +99,44 @@ function App() {
             }
           />
 
+          {/* On error the data sections are hidden: their "No data available" text is only for empty data. */}
           {error ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive-foreground"
-            >
-              {error}
-            </div>
-          ) : null}
+            <LoadErrorAlert message={error} onRetry={retry} />
+          ) : (
+            <>
+              <section aria-label="Key performance indicators">
+                <KPIRow metrics={data?.kpis ?? null} loading={loading} />
+              </section>
 
-          <section aria-label="Key performance indicators">
-            <KPIRow metrics={data?.kpis ?? null} loading={loading} />
-          </section>
+              <section
+                aria-label="Financial charts"
+                className="grid grid-cols-1 gap-4 xl:grid-cols-2"
+              >
+                <IncomeOutcomeChart data={data?.monthlyData ?? []} loading={loading} />
+                <ProfitPercentChart data={data?.monthlyData ?? []} loading={loading} />
+              </section>
 
-          <section
-            aria-label="Financial charts"
-            className="grid grid-cols-1 gap-4 xl:grid-cols-2"
-          >
-            <IncomeOutcomeChart data={data?.monthlyData ?? []} loading={loading} />
-            <ProfitPercentChart data={data?.monthlyData ?? []} loading={loading} />
-          </section>
-
-          <section
-            aria-label="Financial insights"
-            className="grid grid-cols-1 gap-4 lg:grid-cols-3"
-          >
-            <ComparisonCard
-              comparison={data?.comparison ?? null}
-              range={data?.comparisonRange ?? null}
-              loading={loading}
-            />
-            <TopCategoriesCard
-              categories={data?.topCategories ?? []}
-              loading={loading}
-            />
-            <OutcomeAlertsCard
-              alerts={data?.alerts ?? []}
-              threshold={OUTCOME_ALERT_THRESHOLD}
-              loading={loading}
-            />
-          </section>
+              <section
+                aria-label="Financial insights"
+                className="grid grid-cols-1 gap-4 lg:grid-cols-3"
+              >
+                <ComparisonCard
+                  comparison={data?.comparison ?? null}
+                  range={data?.comparisonRange ?? null}
+                  loading={loading}
+                />
+                <TopCategoriesCard
+                  categories={data?.topCategories ?? []}
+                  loading={loading}
+                />
+                <OutcomeAlertsCard
+                  alerts={data?.alerts ?? []}
+                  threshold={OUTCOME_ALERT_THRESHOLD}
+                  loading={loading}
+                />
+              </section>
+            </>
+          )}
         </div>
       </div>
     </main>

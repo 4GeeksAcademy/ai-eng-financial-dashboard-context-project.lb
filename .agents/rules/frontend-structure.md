@@ -94,12 +94,23 @@ if (loading) {
 
 El error no debe mostrarse como `"No data available to display"`: ese texto es solo para el estado `empty`.
 
+```tsx
+// ✅ App.tsx — con error se muestra la alerta con reintento y se ocultan las secciones de datos
+{error ? (
+  <LoadErrorAlert message={error} onRetry={retry} />
+) : (
+  <>…KPIRow, gráficos y tarjetas…</>
+)}
+```
+
+`retry` limpia el error, vuelve a poner el estado de carga e incrementa `attempt`, que es dependencia de los `useEffect` de carga. Solo se repiten las peticiones que fallaron: si `facets` ya se cargó, no se vuelve a pedir.
+
 ### 7. Reutilizar en lugar de duplicar
 Si dos componentes comparten más de ~10 líneas de JSX o tipos, se extrae un componente común. Ejemplo aplicado: [insight-card.tsx](../../frontend/src/components/dashboard/insight-card.tsx) centraliza título, skeleton y estado vacío de las tarjetas de comparación, categorías y alertas. Candidatos pendientes: `TooltipPayload` / `CustomTooltip` y el skeleton de [income-outcome-chart.tsx](../../frontend/src/components/dashboard/income-outcome-chart.tsx) y [profit-percent-chart.tsx](../../frontend/src/components/dashboard/profit-percent-chart.tsx) → `ChartCard`, `ChartSkeleton`, `ChartTooltip`.
 
 ### 8. Idioma y textos
 - Idioma de la UI: **inglés**, coherente con `<html lang="en">` en [index.html](../../frontend/index.html).
-- El mensaje de error de [App.tsx](../../frontend/src/App.tsx) ya está en inglés (`LOAD_ERROR_MESSAGE`); antes era `"No se pudo cargar la informacion financiera..."`.
+- El mensaje de error de [App.tsx](../../frontend/src/App.tsx) ya está en inglés (`LOAD_ERROR_MESSAGE`), igual que el botón `Retry` de [load-error-alert.tsx](../../frontend/src/components/dashboard/load-error-alert.tsx); antes era `"No se pudo cargar la informacion financiera..."`.
 - Los textos nuevos se centralizan en un módulo (p. ej. `src/lib/messages.ts`).
 
 ### 9. Estilo de código y tipado
