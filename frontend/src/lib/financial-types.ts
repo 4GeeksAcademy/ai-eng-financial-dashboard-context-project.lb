@@ -16,8 +16,8 @@ export interface MetricsFacets {
   operation_types: OperationType[]
   business_types: BusinessType[]
   categories: Category[]
-  min_date: string // ISO date
-  max_date: string // ISO date
+  min_date: string | null // ISO date; null when there are no movements
+  max_date: string | null // ISO date; null when there are no movements
 }
 
 export interface MetricsSummaryItem {

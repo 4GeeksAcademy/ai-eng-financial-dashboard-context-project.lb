@@ -17,13 +17,14 @@ Navegador ──► :5173  Vite dev server (contenedor frontend)
 | Archivo | Responsabilidad |
 |---|---|
 | [main.py](../backend/app/main.py) | Crea `FastAPI(title="Financial Metrics API")`, añade `CORSMiddleware` e incluye el `router`. Sin *exception handlers* ni logging. |
-| [routes.py](../backend/app/routes.py) (391 líneas) | **Todo lo demás en un único módulo**: tipos `Literal`, modelos Pydantic, generador de datos mock, filtros, agregaciones y los 9 endpoints. |
+| [routes.py](../backend/app/routes.py) (431 líneas) | **Todo lo demás en un único módulo**: tipos `Literal`, modelos Pydantic, generador de datos mock, filtros, agregaciones y los 9 endpoints. |
 
 Patrones observados en `routes.py`:
 - **Tipos cerrados con `Literal`**: `OperationType`, `Category`, `BusinessType`, `GroupBy`. FastAPI devuelve `422` si llega un valor fuera de la lista.
 - **Modelos de respuesta Pydantic** con sufijo semántico: `FinancialMovement`, `MetricsFacets`, `MetricsSummaryItem`, `TopCategoryItem`, `MetricsComparison`, `MetricsAlert`.
 - **Funciones puras de agregación** con nombre verbo + objeto: `filter_movements`, `summarize_movements` (por día / semana ISO / mes), `build_top_categories`, `calculate_net_value`, `detect_outcome_alerts`, `build_metrics_facets`.
-- **Cada endpoint regenera los datos** con `generate_mock_movements(seed=42)`, que llama a `random.seed()` global.
+- **Cada endpoint regenera los datos** con `generate_mock_movements(seed=42)`, que usa un `random.Random` local (no toca el estado global).
+- **Rangos de fechas por dependencia**: `Depends(get_date_range)` (opcional) o `Depends(get_required_date_range)` (`/comparison`). Un rango invertido → `422`.
 - **Filtro `business_type` repetido** dentro de 4 endpoints (`summary`, `categories/top`, `comparison`, `alerts`) en lugar de estar en `filter_movements`. `/b2b` y `/b2c` son endpoints que solo fijan ese filtro.
 - **`None` para métricas no calculables**: `MetricsComparison.delta_pct` vale `None` si `previous_net == 0`.
 
@@ -32,7 +33,7 @@ Patrones observados en `routes.py`:
 |---|---|
 | `GET /health` | `{"status": "ok"}` |
 | `GET /api/metrics` | `filter_movements` por fechas, `category`, `operation_type` |
-| `GET /api/metrics/facets` | Valores distintos de tipos y categorías + `min_date`/`max_date` |
+| `GET /api/metrics/facets` | Valores distintos de tipos y categorías + `min_date`/`max_date` (`null` si no hay movimientos) |
 | `GET /api/metrics/summary` | `summarize_movements` por `group_by` |
 | `GET /api/metrics/categories/top` | `build_top_categories` (`limit` 1–20) |
 | `GET /api/metrics/comparison` | Neto de `[start_date, end_date]` frente al periodo previo de igual duración; fechas obligatorias |

@@ -9,12 +9,12 @@
 - Aplica a cualquier endpoint, modelo, función de negocio o generador de datos nuevo o modificado.
 
 ## Justificación
-Hoy [routes.py](../../backend/app/routes.py) (391 líneas) concentra modelos, generación de datos, filtros, agregaciones y los 9 endpoints (hallazgo **A1**). Además:
+Hoy [routes.py](../../backend/app/routes.py) (431 líneas) concentra modelos, generación de datos, filtros, agregaciones y los 9 endpoints (hallazgo **A1**). Además:
 
 - Los 9 endpoints llaman directamente a `generate_mock_movements(seed=42)`, que modifica el estado global de `random` (**A2**).
 - El filtro por `business_type` está copiado 4 veces (**A4**).
-- Ningún endpoint valida que `start_date <= end_date`: un rango invertido devuelve `200` con ceros (**E5**, comprobado).
-- `build_metrics_facets([])` lanza `IndexError` (**E6**, comprobado).
+- Ningún endpoint validaba que `start_date <= end_date`: un rango invertido devolvía `200` con ceros (**E5**). Corregido con la dependencia de §4.
+- `build_metrics_facets([])` lanzaba `IndexError` (**E6**). Corregido: devuelve `min_date`/`max_date` a `None` (§5).
 
 Estas reglas evitan que el archivo siga creciendo y que los errores lleguen al cliente como `500` o como datos silenciosamente vacíos.
 
@@ -82,25 +82,29 @@ filtered = filter_movements(movements, start_date, end_date, category, operation
 `/api/metrics/b2b` y `/api/metrics/b2c` se mantienen por compatibilidad, pero las funcionalidades nuevas usan `?business_type=`.
 
 ### 4. Validar parámetros relacionados
-Los parámetros que dependen entre sí se validan juntos y responden `422`:
+Los parámetros que dependen entre sí se validan juntos y responden `422`, con el mismo formato que el resto de errores de validación de FastAPI. Todo endpoint con rango de fechas usa las dependencias existentes en [routes.py](../../backend/app/routes.py), en lugar de declarar `start_date`/`end_date` sueltos:
 
 ```python
-# ✅ dependencia reutilizable
-class DateRange(BaseModel):
-    start_date: date | None = None
-    end_date: date | None = None
+# ✅ patrón actual
+@router.get("/api/metrics/summary")
+def get_metrics_summary(
+    date_range: DateRange = Depends(get_date_range),                  # fechas opcionales
+    ...
+)
 
-    @model_validator(mode="after")
-    def check_order(self) -> "DateRange":
-        if self.start_date and self.end_date and self.start_date > self.end_date:
-            raise ValueError("start_date must be <= end_date")
-        return self
+@router.get("/api/metrics/comparison")
+def get_metrics_comparison(
+    date_range: RequiredDateRange = Depends(get_required_date_range),  # fechas obligatorias
+    ...
+)
 ```
+
+Un rango invertido responde `422` con `loc: ["query", "start_date"]` y `msg: "start_date must be on or before end_date"`. Un rango de un solo día (`start_date == end_date`) es válido.
 
 Los valores cerrados se tipan con `Literal` (como ya hacen `Category`, `OperationType`, `BusinessType` y `GroupBy`), y los rangos numéricos con `Query(ge=..., le=...)` (como `limit: int = Query(default=5, ge=1, le=20)`).
 
 ### 5. Colecciones vacías y métricas no calculables
-- Toda función de servicio maneja el caso de lista vacía. Por ejemplo, `build_metrics_facets` no puede usar `ordered[0]` sin comprobar antes la longitud.
+- Toda función de servicio maneja el caso de lista vacía. Por ejemplo, `build_metrics_facets` usa `min(dates, default=None)` en lugar de indexar `ordered[0]`.
 - Las métricas no calculables se devuelven como `None`, nunca como `0`, `NaN` ni `Infinity`. Sigue el patrón existente de `MetricsComparison.delta_pct`:
 
 ```python

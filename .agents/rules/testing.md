@@ -9,10 +9,10 @@
 - Cualquier cambio de comportamiento en backend o frontend.
 
 ## Justificación
-- Los datos dependen de `date.today()`, y `test_metrics_comparison_returns_delta_fields` usa `2025-03`, que ya está fuera de la ventana de datos. Hoy el endpoint devuelve todo a `0.0` y el test pasa igual (**T1**, comprobado).
+- Los datos dependen de `date.today()`, y el antiguo `test_metrics_comparison_returns_delta_fields` usaba `2025-03`, fuera de la ventana de datos, así que pasaba con todo a `0.0` (**T1**; corregido: ahora deriva las fechas de `facets` y comprueba valores).
 - El bug de zona horaria de `computeMonthlyData` no se detectaba porque Vitest corre en UTC (**T2**, comprobado; corregido al pasar a `/api/metrics/summary`).
 - Hay aserciones condicionales que pasan en vacío (**T3**).
-- No hay tests de `422` (**T5**) ni de componentes (**T6**).
+- No había tests de `422` (**T5**; corregido, ver §5). Sigue sin haber tests de componentes (**T6**).
 
 ## Guía
 
@@ -64,7 +64,7 @@ def test_top_categories_rejects_limit_out_of_range():
     assert client.get("/api/metrics/categories/top", params={"limit": 0}).status_code == 422
 ```
 
-Casos pendientes: `category=foo`, `limit=21`, `threshold=-1`, `/comparison` sin fechas y rango invertido (cuando se implemente la validación de [backend-conventions.md](./backend-conventions.md) §4).
+Cubiertos en [test_routes.py](../../backend/tests/test_routes.py) con `pytest.mark.parametrize`: `test_endpoints_reject_invalid_query_params` (`Literal` inválidos, `limit` 0/21, `threshold` −1, fecha mal formada, `/comparison` sin fechas) y `test_endpoints_reject_inverted_date_range` (los 7 endpoints con fechas). Un endpoint o parámetro validado nuevo se añade a esas listas.
 
 ### 6. Fechas y zona horaria
 Los tests de lógica con fechas del frontend también se ejecutan con una zona horaria no UTC:

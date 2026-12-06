@@ -65,9 +65,10 @@ function App() {
     facetsFailed || (result?.segment === segment && result.data === null)
       ? LOAD_ERROR_MESSAGE
       : null;
-  const period = facets
-    ? formatPeriodLabel(facets.min_date, facets.max_date)
-    : null;
+  const period =
+    facets?.min_date && facets.max_date
+      ? formatPeriodLabel(facets.min_date, facets.max_date)
+      : null;
 
   return (
     <main className="dark min-h-screen bg-background text-foreground">

@@ -34,6 +34,9 @@ export async function loadDashboardData(
   segment: BusinessSegment,
   signal?: AbortSignal,
 ): Promise<DashboardData> {
+  if (facets.max_date === null) {
+    throw new Error("No movements available: facets have no date range");
+  }
   const businessType = segment === "all" ? undefined : segment;
   const comparisonRange = getLatestMonthRange(facets.max_date);
 

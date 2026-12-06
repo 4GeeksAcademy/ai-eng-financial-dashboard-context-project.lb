@@ -76,6 +76,8 @@ The dashboard UI gets all its figures from backend aggregations (no business cal
 
 The segment selector adds `business_type=B2B|B2C` to the last four requests. That is why the UI does not call `/api/metrics/b2b` or `/api/metrics/b2c` (equivalent to filtering by `business_type`), nor the raw movements list `/api/metrics`; they remain available for API clients. Explore them at `/docs`.
 
+Invalid query parameters return `422`, including a date range where `start_date` is after `end_date`.
+
 ---
 
 This and many other projects are built by students as part of the [Career Programs](https://4geeksacademy.com/compare-programs) at [4Geeks Academy](https://4geeksacademy.com). By [@marcogonzalo](https://github.com/marcogonzalo) and [other contributors](https://github.com/4GeeksAcademy/ai-eng-financial-dashboard-context-project/graphs/contributors). Find out more about [AI Engineering](https://4geeksacademy.com/en/coding-bootcamps/ai-engineering), [Data Science & Machine Learning](https://4geeksacademy.com/en/coding-bootcamps/data-science-ml), [Cybersecurity](https://4geeksacademy.com/en/coding-bootcamps/cybersecurity) and [Full-Stack Software Developer with AI](https://4geeksacademy.com/en/coding-bootcamps/full-stack-developer).

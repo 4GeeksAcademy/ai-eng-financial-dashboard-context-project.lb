@@ -76,6 +76,8 @@ La interfaz del dashboard obtiene todas sus cifras de agregaciones del backend (
 
 El selector de segmento añade `business_type=B2B|B2C` a las cuatro últimas peticiones. Por eso la interfaz no llama a `/api/metrics/b2b` ni a `/api/metrics/b2c` (equivalen a filtrar por `business_type`), ni al listado de movimientos `/api/metrics`; siguen disponibles para clientes de la API. Puedes explorarlos en `/docs`.
 
+Los parámetros inválidos devuelven `422`, también un rango de fechas en el que `start_date` es posterior a `end_date`.
+
 ---
 
 Este y muchos otros proyectos son construidos por estudiantes como parte de los [Coding Bootcamps](https://4geeksacademy.com/) de 4Geeks Academy. Encuentra más acerca de los [cursos](https://4geeksacademy.com/es/comparar-programas) de [Ingeniería de IA](https://4geeksacademy.com/es/coding-bootcamps/ingenieria-ia), [Data Science & Machine Learning](https://4geeksacademy.com/es/coding-bootcamps/curso-datascience-machine-learning), [Ciberseguridad](https://4geeksacademy.com/es/coding-bootcamps/curso-ciberseguridad) y [Full-Stack Software Developer con IA](https://4geeksacademy.com/es/coding-bootcamps/programador-full-stack).

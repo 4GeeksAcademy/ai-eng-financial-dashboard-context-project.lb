@@ -5,7 +5,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.routes import filter_movements_by_date, generate_mock_movements
+from app.routes import (
+    build_metrics_facets,
+    filter_movements_by_date,
+    generate_mock_movements,
+)
 
 
 client = TestClient(app)
@@ -232,4 +236,67 @@ def test_metrics_alerts_returns_anomaly_candidates():
             "baseline_average",
             "increase_ratio",
         }
+
+
+def test_build_metrics_facets_handles_empty_movements():
+    facets = build_metrics_facets([])
+
+    assert facets.operation_types == []
+    assert facets.business_types == []
+    assert facets.categories == []
+    assert facets.min_date is None
+    assert facets.max_date is None
+
+
+DATE_RANGE_ENDPOINTS = [
+    "/api/metrics",
+    "/api/metrics/summary",
+    "/api/metrics/categories/top",
+    "/api/metrics/comparison",
+    "/api/metrics/alerts",
+    "/api/metrics/b2b",
+    "/api/metrics/b2c",
+]
+
+
+@pytest.mark.parametrize("path", DATE_RANGE_ENDPOINTS)
+def test_endpoints_reject_inverted_date_range(path):
+    response = client.get(
+        path, params={"start_date": "2026-05-01", "end_date": "2026-01-01"}
+    )
+
+    assert response.status_code == 422
+    error = response.json()["detail"][0]
+    assert error["loc"] == ["query", "start_date"]
+    assert error["msg"] == "start_date must be on or before end_date"
+
+
+@pytest.mark.parametrize("path", DATE_RANGE_ENDPOINTS)
+def test_endpoints_accept_single_day_range(path):
+    response = client.get(
+        path, params={"start_date": "2026-01-15", "end_date": "2026-01-15"}
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/api/metrics", {"category": "foo"}),
+        ("/api/metrics", {"operation_type": "refund"}),
+        ("/api/metrics", {"start_date": "not-a-date"}),
+        ("/api/metrics/summary", {"group_by": "year"}),
+        ("/api/metrics/summary", {"business_type": "B2X"}),
+        ("/api/metrics/categories/top", {"limit": 0}),
+        ("/api/metrics/categories/top", {"limit": 21}),
+        ("/api/metrics/alerts", {"threshold": -1}),
+        ("/api/metrics/comparison", {}),
+        ("/api/metrics/comparison", {"start_date": "2026-01-01"}),
+    ],
+)
+def test_endpoints_reject_invalid_query_params(path, params):
+    response = client.get(path, params=params)
+
+    assert response.status_code == 422
 
