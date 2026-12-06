@@ -1,6 +1,6 @@
 # verificar.md — Verificación del repositorio
 
-> Última verificación: **2026-12-06** sobre el commit `113ddae` (rama `main`) **más los cambios** que después se commitearon en la rama `chore/verification-fixes` (Dockerfiles multi-stage, `docker-compose.prod.yml`, `frontend/nginx/`, `requirements-dev.txt`, `random.Random` local, tests nuevos y `.agents/skills/`).
+> Última verificación: **2026-12-06** en la rama `fix/remaining-verification-gaps` (sobre `main` en `0693dd6`), tras corregir P4–P12 y P16.
 > Primera auditoría: 2026-12-03 sobre `954f812`.
 > Cada afirmación se respalda con rutas reales y con ejecución real: `docker compose`, `curl`, `pytest`, `vitest`, `eslint` y `vite build`. Se ha seguido la skill [verify-project](./.agents/skills/verify-project/SKILL.md).
 >
@@ -13,17 +13,19 @@
 | Comando | Resultado |
 |---|---|
 | `docker compose up --build -V -d` | ambos contenedores `Up`; el backend queda `healthy` (healthcheck) antes de arrancar el frontend |
-| `docker compose exec -T backend python -m pytest -q` | **42 passed** (17 antes de corregir P1–P3), 2 warnings: `httpx` deprecado en `starlette.testclient` (recomienda `httpx2`) y `opentelemetry._logs` deprecado (desde `fastapi/telemetry`) |
-| `docker compose exec -T frontend npm test` | **10 passed** (1 archivo: `financial-utils.test.ts`) |
-| `docker compose exec -T -e TZ=America/Bogota frontend npx vitest run` | **10 passed** |
-| `docker compose exec -T frontend npm run lint` | sin errores |
-| `docker compose exec -T frontend npm run build` | OK; aviso: chunk JS de **590,33 kB** (gzip 176,87 kB), por encima de 500 kB |
+| `docker compose exec -T backend python -m pytest -q` | **48 passed, 0 warnings** (las `DeprecationWarning` nuevas hacen fallar la suite; ver [pyproject.toml](./backend/pyproject.toml)) |
+| `docker compose exec -T frontend npm test` | **35 passed** (4 archivos: utils, validación de la API y componentes) |
+| `docker compose exec -T -e TZ=America/Bogota frontend npx vitest run` | **35 passed** |
+| `docker compose exec -T frontend npm run lint` / `npx tsc -b` (con `strict`) | sin errores |
+| `docker compose exec -T frontend npm run build` | OK, **sin avisos**: `index` 20 kB, `react-vendor` 190 kB, `charts-vendor` 354 kB, `vendor` 28 kB |
 | `curl :8000/health` / `curl :5173/health` | `200 {"status":"ok"}` en ambos |
 | `curl :5173/` | `200`, HTML de Vite |
 | `GET /api/metrics/facets` | `min_date 2025-12-02`, `max_date 2026-11-27` |
 | `openapi.json` / `GET /api/metrics` | 9 rutas (parámetros `start_date`/`end_date` sin cambios) / 360 movimientos |
 | `GET /api/metrics?start_date=2026-05-01&end_date=2026-01-01` (y en `/summary`) | `422`, `msg: "start_date must be on or before end_date"` |
-| `docker compose -f docker-compose.prod.yml up --build -d` | backend `healthy`; en `:8080`, `/`, `/health`, `/api/metrics/facets` y rutas SPA (`/dashboard/x`) devuelven `200`; la imagen de producción no incluye `debugpy` ni `pytest` |
+| `curl -H "Origin: http://evil.example" :8000/health` | sin cabeceras `access-control-*`; con `Origin: http://localhost:5173` → `access-control-allow-origin` sin credenciales |
+| `docker compose -f docker-compose{,.prod}.yml config -q` | OK (igual que el job `docker` de la CI) |
+| `docker compose -f docker-compose.prod.yml up --build -d` | backend `healthy`; en `:8080`, `/`, `/health`, `/api/metrics/facets` y rutas SPA (`/dashboard/x`) devuelven `200`; la imagen de producción no incluye `debugpy` ni `pytest`; nginx sirve los 5 chunks JS y la CSS con `200` |
 
 ---
 
@@ -101,7 +103,9 @@ docker compose exec -T frontend npm run lint
 docker compose exec -T frontend npm run build
 ```
 
-Dependencias Python con versión fijada: runtime en [requirements.txt](./backend/requirements.txt) (`fastapi`, `uvicorn[standard]`); desarrollo en [requirements-dev.txt](./backend/requirements-dev.txt) (`debugpy`, `httpx`, `pytest`, `pytest-cov`), que solo se instala en el target `dev`. El frontend instala con `npm ci`.
+Dependencias Python con versión fijada: runtime en [requirements.txt](./backend/requirements.txt) (`fastapi`, `uvicorn[standard]`); desarrollo en [requirements-dev.txt](./backend/requirements-dev.txt) (`debugpy`, `httpx2`, `pytest`, `pytest-cov`), que solo se instala en el target `dev`. El frontend instala con `npm ci`.
+
+CI: [ci.yml](./.github/workflows/ci.yml) ejecuta en cada push a `main` y en cada PR pytest, lint, Vitest (UTC y `America/Bogota`), build, `compose config` y el build de las imágenes de producción.
 
 ### 1.7 Ejecución sin Docker
 
@@ -120,19 +124,20 @@ cd frontend && npm ci && npm run dev   # proxy por defecto → http://localhost:
 
 ### 2.1 Backend — `backend/`
 
-- [main.py](./backend/app/main.py): `FastAPI(title="Financial Metrics API")`, `CORSMiddleware` (`allow_origins=["*"]`, `allow_credentials=True`) y el `router`.
+- [main.py](./backend/app/main.py): `FastAPI(title="Financial Metrics API")`, `CORSMiddleware` con orígenes de `CORS_ALLOW_ORIGINS` (por defecto `localhost:5173`/`127.0.0.1:5173`, sin credenciales, solo `GET`), el `router` y `handle_unexpected_error` (`500` `{"detail", "code"}` + traza en el logger `app`).
 - [routes.py](./backend/app/routes.py): modelos Pydantic, lógica de negocio y los 9 endpoints.
   - `generate_mock_movements(seed=42, today=None)`: 12 × 30 = **360 movimientos**. Usa un `random.Random(seed)` **local**, que no altera el estado global de `random`. Admite inyectar `today` para tests.
   - `_year_for_month`: ventana **móvil de 12 meses** que termina antes del mes actual.
   - Agregaciones: `summarize_movements`, `build_top_categories`, `calculate_net_value`, `detect_outcome_alerts`.
-- [tests/test_routes.py](./backend/tests/test_routes.py): 42 tests (incluidos parametrizados de `422`).
+- [tests/test_routes.py](./backend/tests/test_routes.py): 48 tests (parametrizados de `422`, CORS, `500` uniforme y alertas con datos controlados).
 
 ### 2.2 Frontend — `frontend/`
 
-- [App.tsx](./frontend/src/App.tsx) carga `/api/metrics/facets` y, según el segmento (All/B2B/B2C), [dashboard-data.ts](./frontend/src/lib/dashboard-data.ts) pide en paralelo `summary`, `categories/top`, `alerts` y `comparison` mediante [metrics-api.ts](./frontend/src/lib/metrics-api.ts), con `AbortController`. `VITE_API_BASE_URL` (fallback `""`) se lee en `metrics-api.ts`.
+- [App.tsx](./frontend/src/App.tsx) carga `/api/metrics/facets` y, según el segmento (All/B2B/B2C), [dashboard-data.ts](./frontend/src/lib/dashboard-data.ts) pide en paralelo `summary`, `categories/top`, `alerts` y `comparison` mediante [metrics-api.ts](./frontend/src/lib/metrics-api.ts), con `AbortController`, y valida cada respuesta con [api-validation.ts](./frontend/src/lib/api-validation.ts). Si algo falla, [load-error-alert.tsx](./frontend/src/components/dashboard/load-error-alert.tsx) muestra el error con botón `Retry`. `VITE_API_BASE_URL` (fallback `""`) se lee en `metrics-api.ts`.
 - Componentes en [components/dashboard/](./frontend/src/components/dashboard): cabecera con selector de segmento y periodo derivado de `facets`, 4 KPIs, 2 gráficos Recharts y 3 tarjetas (comparison, top categories, alerts).
 - [financial-utils.ts](./frontend/src/lib/financial-utils.ts): `computeKPIs`, `computeMonthlyData`, `formatPeriodLabel` y formateadores. Probado en [financial-utils.test.ts](./frontend/src/lib/financial-utils.test.ts).
-- Tailwind CSS v4, componentes estilo shadcn/ui y modo oscuro forzado.
+- Tests de componentes sin DOM con [react-tree.ts](./frontend/src/test/react-tree.ts) (`react-dom/server`).
+- Tailwind CSS v4, componentes estilo shadcn/ui, modo oscuro forzado y TypeScript `strict`.
 
 ### 2.3 Flujo de datos
 
@@ -157,18 +162,19 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | V4 | Vite hace proxy de `/api` y `/health` hacia `API_PROXY_TARGET` (`http://backend:8000` en Compose, `http://localhost:8000` por defecto) | [vite.config.ts](./frontend/vite.config.ts); `curl :5173/health` → JSON |
 | V5 | El frontend usa `VITE_API_BASE_URL` con fallback a `""` | [metrics-api.ts:11](./frontend/src/lib/metrics-api.ts#L11) |
 | V6 | 9 rutas GET | `openapi.json` |
-| V7 | CORS abierto con credenciales | [main.py](./backend/app/main.py); ver **P4** |
+| V7 | CORS restringido a `CORS_ALLOW_ORIGINS`, sin credenciales | [main.py](./backend/app/main.py); `curl` con `Origin` ajeno → sin cabeceras CORS; tests |
 | V8 | Datos deterministas (semilla 42), 360 registros ordenados, sin alterar el `random` global | tests `..._returns_full_year_sorted_data` y `..._does_not_alter_global_random_state`; `curl` → 360 |
 | V9 | Sin base de datos | sin dependencias de BD |
 | V10 | Validación de parámetros → `422` (`category=foo`, `limit=21`, `threshold=-1`, `/comparison` sin fechas, rango invertido) | `curl` + tests parametrizados |
-| V11 | Tests backend: 42 passed | `pytest -q` |
-| V12 | Tests frontend: 10 passed, también con `TZ=America/Bogota` | `vitest run` |
-| V13 | Lint y build OK | `eslint .`, `tsc -b && vite build` |
+| V11 | Tests backend: 48 passed, sin avisos | `pytest -q` |
+| V12 | Tests frontend: 35 passed, también con `TZ=America/Bogota` | `vitest run` |
+| V13 | Lint, `tsc` estricto y build OK, sin chunks > 500 kB | `eslint .`, `tsc -b && vite build` |
 | V14 | KPIs y gráficos se calculan desde `/api/metrics/summary` | [financial-utils.ts](./frontend/src/lib/financial-utils.ts) |
 | V15 | Tipos TS alineados con los modelos Pydantic | [financial-types.ts](./frontend/src/lib/financial-types.ts) |
 | V16 | Versiones Python fijadas y runtime separado de desarrollo; `npm ci` en Docker | `requirements*.txt`, Dockerfiles |
 | V17 | Existe un stack de producción funcional | `docker-compose.prod.yml` ejecutado; `:8080` → `200` en `/`, `/health`, `/api/...` y rutas SPA |
 | V18 | `.agents/rules/` (6), `.agents/skills/` (3) y `memory-bank/` (4) existen | estructura que exige [AGENTS.md](./AGENTS.md) |
+| V19 | Existe CI | [ci.yml](./.github/workflows/ci.yml) (sintaxis YAML validada; su primera ejecución en GitHub será con el push) |
 
 ### ❌ Incorrecto / Corregido (histórico)
 
@@ -191,24 +197,24 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | X15 | `build_metrics_facets([])` lanza `IndexError` (P2/E6) | ✅ Devuelve listas vacías y `min_date`/`max_date` a `null`. Contrato actualizado en `financial-types.ts` (`string \| null`); el frontend muestra `—` como periodo y el mensaje de error si no hay fechas. |
 | X16 | No hay tests de `422` (P3/T5) | ✅ 25 casos parametrizados: rango invertido, rango de un día válido y parámetros inválidos. |
 | X17 | Documentación desalineada con la infraestructura (P13) | ✅ README (EN/ES) documentan `docker-compose.prod.yml`, `:8080` y `requirements-dev.txt`; `techContext.md`, `systemPatterns.md`, `progress.md` y las reglas `backend-conventions`/`testing` actualizados. |
+| X18 | CORS refleja cualquier origen con credenciales (P4/A7) | ✅ Orígenes de `CORS_ALLOW_ORIGINS`, `allow_credentials=False`, solo `GET`; 3 tests. |
+| X19 | Aserción condicional en el test de alertas (P5/T3) | ✅ Tests con valores exactos de `detect_outcome_alerts` y del endpoint con datos sustituidos (`monkeypatch`). |
+| X20 | Sin tests de componentes (P6/T6) | ✅ 16 tests sin DOM (`react-dom/server` + `findHostElements`), comprobados con una mutación. Sin jsdom por la restricción del lockfile, así que los efectos y el flujo de `App.tsx` siguen sin test (ver U4). |
+| X21 | Bundle > 500 kB (P7/U8) | ✅ `codeSplitting.groups` en `vite.config.ts`: 4 chunks; el mayor, de 354 kB. Grafo de chunks sin ciclos y chunks evaluados en Node. |
+| X22 | Sin CI (P8/D1) | ✅ GitHub Actions: jobs `backend`, `frontend` y `docker`. |
+| X23 | Deprecaciones en pytest (P9) | ✅ `httpx2==2.18.0`; el aviso de `opentelemetry._logs` (del propio FastAPI) se filtra y cualquier otra `DeprecationWarning` hace fallar la suite. |
+| X24 | Error y vacío con el mismo mensaje, sin reintento (P10/E4) | ✅ `LoadErrorAlert` con `Retry`; con error se ocultan las secciones de datos. |
+| X25 | Respuestas sin validar (P11/E2) | ✅ Parsers de [api-validation.ts](./frontend/src/lib/api-validation.ts) en `getJson`; `ApiContractError` indica la ruta exacta. |
+| X26 | `strict` no declarado (P12/D5) | ✅ `"strict": true` en `tsconfig.app.json` y `tsconfig.node.json` (el código ya cumplía). |
+| X27 | Sin *exception handler* ni logging (P16/E6) | ✅ `handle_unexpected_error`: `500` `{"detail": "Internal server error", "code": "internal_error"}` y `logger.exception`. |
 
 ### ⚠️ Desajustes pendientes (comprobados el 2026-12-06)
 
-P1, P2, P3 y P13 se corrigieron el mismo día (ver X14–X17). P14 (cambios sin commitear) quedó resuelto en la rama `chore/verification-fixes`.
+P1–P14 y P16 están corregidos (ver X14–X27).
 
 | # | Desajuste | Evidencia de hoy |
 |---|---|---|
-| P4 | **CORS refleja cualquier origen con credenciales** | `Origin: http://evil.example` → `access-control-allow-origin: http://evil.example` + `access-control-allow-credentials: true`. |
-| P5 | **Aserción condicional en el test de alertas** (T3) | `if payload:` en [test_routes.py:227](./backend/tests/test_routes.py#L227). Hoy el endpoint sí devuelve alertas (`2026-03`, `2026-06`…), pero el test no lo exige. |
-| P6 | **Sin tests de componentes** (T6) | Un único archivo de test en el frontend: `financial-utils.test.ts`. |
-| P7 | **Bundle > 500 kB** (U8) | `index-*.js` de 590,33 kB, sin *code splitting*. |
-| P8 | **Sin CI** (D1) | `.github/` no existe. |
-| P9 | **Deprecaciones en los tests del backend** | `httpx` con `starlette.testclient` (pide `httpx2`) y `opentelemetry._logs`. Por ahora son avisos, no fallos. |
-| P10 | **Error y vacío muestran el mismo mensaje, sin reintento** (E4) | `"No data available to display"` en [insight-card.tsx](./frontend/src/components/dashboard/insight-card.tsx) y en los dos gráficos. |
-| P11 | **Respuestas de la API sin validar** (E2) | `return (await response.json()) as T` en [metrics-api.ts:36](./frontend/src/lib/metrics-api.ts#L36). |
-| P12 | **`strict` no declarado** (D5) | Ningún `"strict"` en `frontend/tsconfig*.json`. |
 | P15 | `hero.png` sin uso | Restringido por la política de exclusión; no se puede eliminar. |
-| P16 | **Sin *exception handler* uniforme ni logging** (resto de E6) | `main.py` no registra `exception_handler` ni `logging`; una excepción no prevista llegaría como `500` sin traza registrada. |
 
 ### ❓ Sin verificar / Ambiguo
 
@@ -217,3 +223,5 @@ P1, P2, P3 y P13 se corrigieron el mismo día (ver X14–X17). P14 (cambios sin 
 | U1 | Contenido de `frontend/.env.example` | Restringido por la política de exclusión de contenido; no leído. |
 | U2 | Estabilidad de los datos en el tiempo | Dependen de `date.today()`: la ventana cambia cada mes (por diseño). Los tests pueden fijar `today`, pero los de endpoint siguen usando la fecha real. |
 | U3 | Comportamiento de producción bajo carga, HTTPS y cabeceras de seguridad | El stack de producción arranca y sirve, pero nginx no define TLS ni cabeceras de seguridad, y no se ha medido rendimiento. |
+| U4 | Comportamiento en el navegador del reintento y de los chunks | No hay navegador headless disponible (no se autorizó instalar Playwright). Lo verificado: la lógica de `retry` por revisión de código, el `onClick` del botón por test, y los chunks con grafo sin ciclos, evaluación en Node y `200` en nginx. Falta una prueba manual en el navegador: parar el backend, ver la alerta, arrancarlo y pulsar `Retry`. |
+| U5 | Primera ejecución de la CI | El workflow no se ha ejecutado todavía en GitHub. Además, si el token de *push* no tiene el permiso `workflow`, GitHub rechazará subir `.github/workflows/ci.yml`. |
