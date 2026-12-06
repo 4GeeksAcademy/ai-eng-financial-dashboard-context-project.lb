@@ -8,7 +8,7 @@ Todos los commits, ramas y pull requests del repositorio.
 
 ## Justificación
 - El historial mezcla mensajes libres (`"Fix config issues"`, `"Adapt readmes"`, `"Frontend tests"`) con *Conventional Commits* (`feat: use Vite API proxy and document frontend env setup`, `docs(phase-1): add architecture, conventions and risk findings with actionable rules`). Así es difícil generar changelogs o entender el alcance de un cambio.
-- El repositorio no tiene CI (`.github/` no existe, **D1**), por lo que nada garantiza que `main` compile y pase los tests.
+- El repositorio no tenía CI (**D1**). Corregido: [ci.yml](../../.github/workflows/ci.yml) ejecuta en cada push a `main` y en cada PR los mismos chequeos que §4, más la validación de los compose y el build de las imágenes de producción.
 - El repo es un fork: `origin` es `4GeeksAcademy/ai-eng-financial-dashboard-context-project.lb` y `upstream` es `4GeeksAcademy/ai-eng-financial-dashboard-context-project`.
 
 ## Guía
@@ -34,7 +34,7 @@ Formato: `<tipo>(<ámbito opcional>): <descripción en imperativo, en inglés, e
 - Código, tests y documentación del **mismo** cambio sí van juntos (p. ej. un endpoint nuevo + su test + la tabla del README).
 
 ### 3. Ramas y pull requests
-- `main` siempre debe estar en verde: tests, lint y build pasan.
+- `main` siempre debe estar en verde: tests, lint y build pasan. El estado lo da el workflow `CI`; no se fusiona un PR con la CI en rojo.
 - Los cambios no triviales se hacen en una rama `<tipo>/<descripcion-corta>` (p. ej. `fix/dashboard-period-label`) y entran por PR.
 - La descripción del PR enlaza los hallazgos que resuelve (IDs de [hallazgos.md](../../hallazgos.md), p. ej. `A6`, `D6`) o los desajustes de [verificar.md](../../verificar.md) (`X1`…`X9`).
 

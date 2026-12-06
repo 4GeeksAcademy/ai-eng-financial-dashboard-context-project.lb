@@ -12,6 +12,7 @@
 | Gráficos | Recharts 3 | `package.json` |
 | Tests | pytest + httpx2 (`TestClient`) en backend; configuración en [pyproject.toml](../backend/pyproject.toml), donde las `DeprecationWarning` nuevas hacen fallar la suite; Vitest 4 en frontend | [requirements-dev.txt](../backend/requirements-dev.txt), `package.json` |
 | Lint | ESLint 9 + typescript-eslint + react-hooks (solo frontend) | [eslint.config.js](../frontend/eslint.config.js) |
+| CI | GitHub Actions: jobs `backend` (pytest), `frontend` (lint, Vitest en UTC y `America/Bogota`, build) y `docker` (compose config + build de producción) | [ci.yml](../.github/workflows/ci.yml) |
 | Contenedores | Docker + Docker Compose (desarrollo y producción); nginx en producción | [docker-compose.yml](../docker-compose.yml), [docker-compose.prod.yml](../docker-compose.prod.yml) |
 
 ## Dependencias clave
