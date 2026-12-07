@@ -199,7 +199,7 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | X17 | Documentación desalineada con la infraestructura (P13) | ✅ README (EN/ES) documentan `docker-compose.prod.yml`, `:8080` y `requirements-dev.txt`; `techContext.md`, `systemPatterns.md`, `progress.md` y las reglas `backend-conventions`/`testing` actualizados. |
 | X18 | CORS refleja cualquier origen con credenciales (P4/A7) | ✅ Orígenes de `CORS_ALLOW_ORIGINS`, `allow_credentials=False`, solo `GET`; 3 tests. |
 | X19 | Aserción condicional en el test de alertas (P5/T3) | ✅ Tests con valores exactos de `detect_outcome_alerts` y del endpoint con datos sustituidos (`monkeypatch`). |
-| X20 | Sin tests de componentes (P6/T6) | ✅ 16 tests sin DOM (`react-dom/server` + `findHostElements`), comprobados con una mutación. Sin jsdom por la restricción del lockfile, así que los efectos y el flujo de `App.tsx` siguen sin test (ver U4). |
+| X20 | Sin tests de componentes (P6/T6) | ✅ 16 tests sin DOM (`react-dom/server` + `findHostElements`), comprobados con una mutación. Sin jsdom por la restricción del lockfile, así que los efectos y el flujo de `App.tsx` siguen sin test automático; el flujo de reintento se probó a mano (ver X30). |
 | X21 | Bundle > 500 kB (P7/U8) | ✅ `codeSplitting.groups` en `vite.config.ts`: 4 chunks; el mayor, de 354 kB. Grafo de chunks sin ciclos y chunks evaluados en Node. |
 | X22 | Sin CI (P8/D1) | ✅ GitHub Actions: jobs `backend`, `frontend` y `docker`. |
 | X23 | Deprecaciones en pytest (P9) | ✅ `httpx2==2.18.0`; el aviso de `opentelemetry._logs` (del propio FastAPI) se filtra y cualquier otra `DeprecationWarning` hace fallar la suite. |
