@@ -4,7 +4,7 @@
 > Primera auditoría: 2026-12-03 sobre `954f812`.
 > Cada afirmación se respalda con rutas reales y con ejecución real: `docker compose`, `curl`, `pytest`, `vitest`, `eslint` y `vite build`. Se ha seguido la skill [verify-project](./.agents/skills/verify-project/SKILL.md).
 >
-> Nota: `frontend/.env.example` y `frontend/src/assets/hero.png` están **restringidos por la política de exclusión de contenido** de la organización y no se han leído ni modificado. Lo que dependa de ellos se marca como ❓.
+> Nota: `frontend/.env.example` y `frontend/package-lock.json` están **restringidos por la política de exclusión de contenido** de la organización y no se han leído ni modificado. Lo que dependa de ellos se marca como ❓. `frontend/src/assets/hero.png`, también restringido, lo eliminó el propietario del repo en `4e80365` (ver X29).
 
 ---
 
@@ -181,7 +181,7 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | # | Supuesto inicial | Estado |
 |---|---|---|
 | X1 | Cabecera `2024 - Full Year` | ✅ Calculada con `formatPeriodLabel` a partir de `facets`. |
-| X2 | El frontend usa `mock-data.ts`; `hero.png` sin uso | ✅ `mock-data.ts` eliminado. ⚠️ `hero.png` sigue sin uso (restringido, no se puede tocar). |
+| X2 | El frontend usa `mock-data.ts`; `hero.png` sin uso | ✅ `mock-data.ts` eliminado y `hero.png` eliminado (ver X29). |
 | X3 | No hacen falta variables de entorno fuera de Docker | ✅ `API_PROXY_TARGET` con fallback a `localhost:8000`. |
 | X4 | `.agents/rules`, `.agents/skills` y `memory-bank/` existen | ✅ Los tres existen y están versionados. |
 | X5 | El frontend consume las agregaciones | ✅ Usa `facets`, `summary`, `comparison`, `categories/top` y `alerts`. |
@@ -208,14 +208,11 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | X26 | `strict` no declarado (P12/D5) | ✅ `"strict": true` en `tsconfig.app.json` y `tsconfig.node.json` (el código ya cumplía). |
 | X27 | Sin *exception handler* ni logging (P16/E6) | ✅ `handle_unexpected_error`: `500` `{"detail": "Internal server error", "code": "internal_error"}` y `logger.exception`. |
 | X28 | Primera ejecución de la CI sin verificar (antes U5) | ✅ El push de `baae4f6` aceptó `.github/workflows/ci.yml` y la ejecución terminó en `success` en los tres jobs (ver V19). |
+| X29 | `hero.png` sin uso (P15) | ✅ Sin referencias (único archivo de `src/assets/`; ningún archivo del frontend menciona `hero` ni `assets/`). Como está restringido por la política de exclusión, lo eliminó el propietario del repo (`git rm`, commit `4e80365`). Después pasan los 35 tests, el lint y el build. |
 
-### ⚠️ Desajustes pendientes (comprobados el 2026-12-06)
+### ⚠️ Desajustes pendientes (comprobados el 2026-12-07)
 
-P1–P14 y P16 están corregidos (ver X14–X27).
-
-| # | Desajuste | Evidencia de hoy |
-|---|---|---|
-| P15 | `hero.png` sin uso | Restringido por la política de exclusión; no se puede eliminar. |
+Ninguno: P1–P16 están corregidos (ver X14–X29). Solo queda sin verificar U4 (prueba en el navegador).
 
 ### ❓ Sin verificar / Ambiguo
 

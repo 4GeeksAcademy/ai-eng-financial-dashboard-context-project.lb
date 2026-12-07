@@ -36,7 +36,6 @@ IDs de [hallazgos.md](../hallazgos.md).
 **Frontend**
 - **A9** Gráficos con skeleton, tooltip y *empty state* duplicados.
 - **D4** Estilo de comillas y punto y coma mezclado (sin Prettier).
-- `src/assets/hero.png` sin uso (restringido por la política de exclusión; no se puede tocar).
 
 **Testing**
 - Sin tests de efectos ni del flujo de `App.tsx`: harían falta jsdom y testing-library, y `package-lock.json` está restringido.
