@@ -209,10 +209,11 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | X27 | Sin *exception handler* ni logging (P16/E6) | ✅ `handle_unexpected_error`: `500` `{"detail": "Internal server error", "code": "internal_error"}` y `logger.exception`. |
 | X28 | Primera ejecución de la CI sin verificar (antes U5) | ✅ El push de `baae4f6` aceptó `.github/workflows/ci.yml` y la ejecución terminó en `success` en los tres jobs (ver V19). |
 | X29 | `hero.png` sin uso (P15) | ✅ Sin referencias (único archivo de `src/assets/`; ningún archivo del frontend menciona `hero` ni `assets/`). Como está restringido por la política de exclusión, lo eliminó el propietario del repo (`git rm`, commit `4e80365`). Después pasan los 35 tests, el lint y el build. |
+| X30 | Reintento y carga de chunks sin probar en un navegador (antes U4) | ✅ Prueba manual del propietario del repo el 2026-12-07 en `:5173`. Con el backend parado se muestra la alerta con `Retry` y sin tarjetas vacías; al arrancar el backend y pulsar `Retry`, el dashboard carga completo. |
 
 ### ⚠️ Desajustes pendientes (comprobados el 2026-12-07)
 
-Ninguno: P1–P16 están corregidos (ver X14–X29). Solo queda sin verificar U4 (prueba en el navegador).
+Ninguno: P1–P16 están corregidos (ver X14–X29), y la prueba en el navegador (antes U4) está hecha (ver X30).
 
 ### ❓ Sin verificar / Ambiguo
 
@@ -221,4 +222,3 @@ Ninguno: P1–P16 están corregidos (ver X14–X29). Solo queda sin verificar U4
 | U1 | Contenido de `frontend/.env.example` | Restringido por la política de exclusión de contenido; no leído. |
 | U2 | Estabilidad de los datos en el tiempo | Dependen de `date.today()`: la ventana cambia cada mes (por diseño). Los tests pueden fijar `today`, pero los de endpoint siguen usando la fecha real. |
 | U3 | Comportamiento de producción bajo carga, HTTPS y cabeceras de seguridad | El stack de producción arranca y sirve, pero nginx no define TLS ni cabeceras de seguridad, y no se ha medido rendimiento. |
-| U4 | Comportamiento en el navegador del reintento y de los chunks | No hay navegador headless disponible (no se autorizó instalar Playwright). Lo verificado: la lógica de `retry` por revisión de código, el `onClick` del botón por test, y los chunks con grafo sin ciclos, evaluación en Node y `200` en nginx. Falta una prueba manual en el navegador: parar el backend, ver la alerta, arrancarlo y pulsar `Retry`. |

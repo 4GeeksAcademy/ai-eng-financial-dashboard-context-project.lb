@@ -17,6 +17,7 @@ Aplicación funcional en desarrollo (`docker-compose.yml`) y con un stack tipo p
 | Rango de fechas invertido en cualquier endpoint | `422` |
 | `Origin` no permitido | sin cabeceras CORS |
 | CI en GitHub (`baae4f6`) | `backend`, `frontend` y `docker` en `success` |
+| Prueba manual en el navegador: backend parado → alerta → `Retry` | dashboard completo |
 | `docker compose -f docker-compose.prod.yml up --build -d` | `:8080` → `200` en `/`, `/health`, `/api/...`, rutas SPA y todos los chunks |
 
 Corregido (ver tabla ❌ de [verificar.md](../verificar.md), X1–X27):
@@ -41,12 +42,8 @@ IDs de [hallazgos.md](../hallazgos.md).
 - Sin tests de efectos ni del flujo de `App.tsx`: harían falta jsdom y testing-library, y `package-lock.json` está restringido.
 - Sin umbrales de cobertura (testing §8).
 
-**Sin verificar**
-- Reintento y carga de chunks en un navegador real (no hay navegador headless disponible).
-
 ## Prioridades inmediatas
-1. Probar a mano en el navegador: parar el backend → alerta → arrancarlo → `Retry`.
-2. **A4/A2**: un único filtro por `business_type` y datos por `Depends`.
-3. **A1**: dividir `routes.py` en `models`, `services` y `routes` (regla backend-conventions §1).
-4. **A9**: extraer `ChartCard`, `ChartSkeleton` y `ChartTooltip`.
-5. Prettier (**D4**) y umbrales de cobertura.
+1. **A4/A2**: un único filtro por `business_type` y datos por `Depends`.
+2. **A1**: dividir `routes.py` en `models`, `services` y `routes` (regla backend-conventions §1).
+3. **A9**: extraer `ChartCard`, `ChartSkeleton` y `ChartTooltip`.
+4. Prettier (**D4**) y umbrales de cobertura.
