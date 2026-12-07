@@ -1,6 +1,6 @@
 # verificar.md — Verificación del repositorio
 
-> Última verificación: **2026-12-06** en la rama `fix/remaining-verification-gaps` (sobre `main` en `0693dd6`), tras corregir P4–P12 y P16.
+> Última verificación: **2026-12-06** tras corregir P4–P12 y P16 (fusionado en `main` como `baae4f6`). CI en GitHub verificada el 2026-12-07.
 > Primera auditoría: 2026-12-03 sobre `954f812`.
 > Cada afirmación se respalda con rutas reales y con ejecución real: `docker compose`, `curl`, `pytest`, `vitest`, `eslint` y `vite build`. Se ha seguido la skill [verify-project](./.agents/skills/verify-project/SKILL.md).
 >
@@ -174,7 +174,7 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | V16 | Versiones Python fijadas y runtime separado de desarrollo; `npm ci` en Docker | `requirements*.txt`, Dockerfiles |
 | V17 | Existe un stack de producción funcional | `docker-compose.prod.yml` ejecutado; `:8080` → `200` en `/`, `/health`, `/api/...` y rutas SPA |
 | V18 | `.agents/rules/` (6), `.agents/skills/` (3) y `memory-bank/` (4) existen | estructura que exige [AGENTS.md](./AGENTS.md) |
-| V19 | Existe CI | [ci.yml](./.github/workflows/ci.yml) (sintaxis YAML validada; su primera ejecución en GitHub será con el push) |
+| V19 | La CI pasa en GitHub | [ci.yml](./.github/workflows/ci.yml); [ejecución 47726461359](https://github.com/4GeeksAcademy/ai-eng-financial-dashboard-context-project.lb/actions/runs/47726461359) sobre `baae4f6`: jobs `backend`, `frontend` y `docker` en `success` |
 
 ### ❌ Incorrecto / Corregido (histórico)
 
@@ -207,6 +207,7 @@ Navegador ──► :5173 Vite (dev)  ó  :8080 nginx (prod)
 | X25 | Respuestas sin validar (P11/E2) | ✅ Parsers de [api-validation.ts](./frontend/src/lib/api-validation.ts) en `getJson`; `ApiContractError` indica la ruta exacta. |
 | X26 | `strict` no declarado (P12/D5) | ✅ `"strict": true` en `tsconfig.app.json` y `tsconfig.node.json` (el código ya cumplía). |
 | X27 | Sin *exception handler* ni logging (P16/E6) | ✅ `handle_unexpected_error`: `500` `{"detail": "Internal server error", "code": "internal_error"}` y `logger.exception`. |
+| X28 | Primera ejecución de la CI sin verificar (antes U5) | ✅ El push de `baae4f6` aceptó `.github/workflows/ci.yml` y la ejecución terminó en `success` en los tres jobs (ver V19). |
 
 ### ⚠️ Desajustes pendientes (comprobados el 2026-12-06)
 
@@ -224,4 +225,3 @@ P1–P14 y P16 están corregidos (ver X14–X27).
 | U2 | Estabilidad de los datos en el tiempo | Dependen de `date.today()`: la ventana cambia cada mes (por diseño). Los tests pueden fijar `today`, pero los de endpoint siguen usando la fecha real. |
 | U3 | Comportamiento de producción bajo carga, HTTPS y cabeceras de seguridad | El stack de producción arranca y sirve, pero nginx no define TLS ni cabeceras de seguridad, y no se ha medido rendimiento. |
 | U4 | Comportamiento en el navegador del reintento y de los chunks | No hay navegador headless disponible (no se autorizó instalar Playwright). Lo verificado: la lógica de `retry` por revisión de código, el `onClick` del botón por test, y los chunks con grafo sin ciclos, evaluación en Node y `200` en nginx. Falta una prueba manual en el navegador: parar el backend, ver la alerta, arrancarlo y pulsar `Retry`. |
-| U5 | Primera ejecución de la CI | El workflow no se ha ejecutado todavía en GitHub. Además, si el token de *push* no tiene el permiso `workflow`, GitHub rechazará subir `.github/workflows/ci.yml`. |
