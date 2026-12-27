@@ -27,8 +27,8 @@ export interface AlertsParams extends DateRangeFilter {
    */
   threshold?: number;
 
-  /** Granularidad temporal; valores `day`, `week`, `month`; default `month`. */
-  group_by?: "day" | "week" | "month";
+  /** La UI de alertas fija agrupación mensual; el backend acepta también day/week. */
+  group_by?: "month";
 
   /** Línea de negocio; valores `B2B`, `B2C` o omitido para todos. */
   business_type?: "B2B" | "B2C";
@@ -46,12 +46,12 @@ export interface MetricsSummaryParams extends DateRangeFilter {
   business_type?: "B2B" | "B2C";
 }
 
-/** Parámetros requeridos de `GET /api/metrics/comparison`. */
+/** Parámetros objetivo de `GET /api/metrics/comparison`; el backend actual aún exige ambos extremos. */
 export interface MetricsComparisonParams {
-  /** Fecha inicial inclusiva `YYYY-MM-DD`, obligatoria. */
-  start_date: string;
-  /** Fecha final inclusiva `YYYY-MM-DD`, obligatoria. */
-  end_date: string;
+  /** Fecha inicial inclusiva `YYYY-MM-DD`, opcional para permitir rango parcial. */
+  start_date?: string;
+  /** Fecha final inclusiva `YYYY-MM-DD`, opcional para permitir rango parcial. */
+  end_date?: string;
   /** Línea de negocio opcional. */
   business_type?: "B2B" | "B2C";
 }
