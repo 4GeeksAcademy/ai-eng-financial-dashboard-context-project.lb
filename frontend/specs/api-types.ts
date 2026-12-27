@@ -22,6 +22,14 @@ export interface FacetsResponse {
   categories: ("suppliers" | "sales" | "operational" | "administrative" | "others")[];
 
   /**
+   * Catálogo de categorías disponible por línea de negocio.
+   * Requiere extender el endpoint actual `/api/metrics/facets`, que hoy solo entrega `categories` global.
+   * Valores de clave: `B2B`, `B2C`; valores de categoría como `categories`.
+   * @see GET /api/metrics/facets (contrato objetivo; backend pendiente de implementar)
+   */
+  categories_by_business_type?: Record<"B2B" | "B2C", ("suppliers" | "sales" | "operational" | "administrative" | "others")[]>;
+
+  /**
    * Fecha mínima presente en el dataset.
    * Valores válidos: fecha calendario ISO `YYYY-MM-DD` o `null`.
    * @see GET /api/metrics/facets

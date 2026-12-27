@@ -1,16 +1,18 @@
-/** Filtros de fecha opcionales aceptados por endpoints confirmados en verification.md. */
+/** Filtros de fecha aceptados por endpoints con rango opcional. */
 export interface DateRangeFilter {
   /**
    * Límite inicial inclusivo para filtrar los datos.
    * Formato: fecha calendario ISO `YYYY-MM-DD`.
-   * @see GET /api/metrics/alerts; GET /api/metrics/categories/top
+    * Aceptado por GET /api/metrics, /api/metrics/summary, /api/metrics/alerts y /api/metrics/categories/top.
+    * @see GET /api/metrics; GET /api/metrics/summary; GET /api/metrics/alerts; GET /api/metrics/categories/top
    */
   start_date?: string;
 
   /**
    * Límite final inclusivo para filtrar los datos.
    * Formato: fecha calendario ISO `YYYY-MM-DD`.
-   * @see GET /api/metrics/alerts; GET /api/metrics/categories/top
+    * Aceptado por GET /api/metrics, /api/metrics/summary, /api/metrics/alerts y /api/metrics/categories/top.
+    * @see GET /api/metrics; GET /api/metrics/summary; GET /api/metrics/alerts; GET /api/metrics/categories/top
    */
   end_date?: string;
 }
@@ -19,10 +21,39 @@ export interface DateRangeFilter {
 export interface AlertsParams extends DateRangeFilter {
   /**
    * Ratio de aumento requerido para detectar una alerta.
-   * Valores válidos confirmados: número mayor o igual que `0`; default `0.3`; OpenAPI no documenta máximo.
+  * Contrato requerido por PM: número entre `0.01` y `1.0`, inclusive; default `0.3`.
+  * El backend/OpenAPI actual solo aplica mínimo `0` y carece de máximo; debe alinearse.
    * @see GET /api/metrics/alerts
    */
   threshold?: number;
+
+  /** Granularidad temporal; valores `day`, `week`, `month`; default `month`. */
+  group_by?: "day" | "week" | "month";
+
+  /** Línea de negocio; valores `B2B`, `B2C` o omitido para todos. */
+  business_type?: "B2B" | "B2C";
+}
+
+/** Parámetros de `GET /api/metrics/summary`. */
+export interface MetricsSummaryParams extends DateRangeFilter {
+  /** Granularidad temporal; valores `day`, `week`, `month`; default `month`. */
+  group_by?: "day" | "week" | "month";
+  /** Tipo de operación opcional. */
+  operation_type?: "income" | "outcome";
+  /** Categoría opcional. */
+  category?: "suppliers" | "sales" | "operational" | "administrative" | "others";
+  /** Línea de negocio opcional. */
+  business_type?: "B2B" | "B2C";
+}
+
+/** Parámetros requeridos de `GET /api/metrics/comparison`. */
+export interface MetricsComparisonParams {
+  /** Fecha inicial inclusiva `YYYY-MM-DD`, obligatoria. */
+  start_date: string;
+  /** Fecha final inclusiva `YYYY-MM-DD`, obligatoria. */
+  end_date: string;
+  /** Línea de negocio opcional. */
+  business_type?: "B2B" | "B2C";
 }
 
 /** Parámetros confirmados de `GET /api/metrics/categories/top`. */
@@ -49,4 +80,3 @@ export interface TopCategoriesParams extends DateRangeFilter {
   business_type?: "B2B" | "B2C";
 }
 
-// TODO: verification.md aún no confirma los parámetros de fecha del endpoint GET /api/metrics.
